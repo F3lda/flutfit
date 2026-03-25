@@ -1,0 +1,2 @@
+# flutfit
+Flutter fitness app
