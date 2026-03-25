@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../database/app_database.dart';
+import '../models/audit_log.dart';
 import '../models/exercise_type.dart';
 import '../models/rep_data.dart';
 import '../models/workout_session.dart';
@@ -197,4 +198,10 @@ final workoutProvider =
 
 final workoutHistoryProvider = FutureProvider<List<WorkoutSession>>((ref) {
   return ref.watch(workoutLoggerProvider).getAllSessions();
+});
+
+// ── Audit logs ──────────────────────────────────────────────────────────────
+
+final auditLogsProvider = FutureProvider<List<AuditLog>>((ref) {
+  return ref.watch(databaseProvider).getAuditLogs();
 });

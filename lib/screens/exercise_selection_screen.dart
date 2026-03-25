@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/exercise_type.dart';
 import '../providers/providers.dart';
 import '../widgets/exercise_card.dart';
+import 'audit_report_screen.dart';
 import 'workout_active_screen.dart';
 
 class ExerciseSelectionScreen extends ConsumerStatefulWidget {
@@ -48,11 +49,26 @@ class _ExerciseSelectionScreenState
                         ),
                   ),
                   const SizedBox(height: 4),
-                  Text(
-                    'Choose your exercise',
-                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                          color: Colors.grey.shade600,
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Choose your exercise',
+                          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                                color: Colors.grey.shade600,
+                              ),
                         ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.assignment_outlined),
+                        tooltip: 'Audit Reports',
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const AuditReportScreen(),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
