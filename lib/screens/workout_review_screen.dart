@@ -29,8 +29,7 @@ class _WorkoutReviewScreenState extends ConsumerState<WorkoutReviewScreen> {
   double _progress = 0.0;
   Timer? _replayTimer;
   double _playbackSpeed = 1.0;
-  bool _nearRep = false;
-  bool _wasNearRep = false; // track transitions
+  int _animatingRepIndex = -1; // which rep is currently being animated
 
   WorkoutSession get session => widget.session;
 
@@ -40,18 +39,26 @@ class _WorkoutReviewScreenState extends ConsumerState<WorkoutReviewScreen> {
     super.dispose();
   }
 
-  bool _isNearAnyRep(double progressVal) {
-    if (session.reps.isEmpty) return false;
+  /// Find which rep's animation window we're inside.
+  /// Returns the rep index, or -1 if between reps.
+  /// Window: 0.3s before rep → 2s after rep (one full animation cycle).
+  int _nearRepIndex(double progressVal) {
+    if (session.reps.isEmpty) return -1;
     final totalMs = session.totalDuration.inMilliseconds;
-    if (totalMs <= 0) return false;
+    if (totalMs <= 0) return -1;
     final currentMs = progressVal * totalMs;
-    const windowMs = 1000;
-    for (final rep in session.reps) {
+
+    const beforeMs = 300; // small lead-in
+    const afterMs = 2000; // animation is 2s per rep cycle
+
+    for (int i = 0; i < session.reps.length; i++) {
       final repMs =
-          rep.timestamp.difference(session.startTime).inMilliseconds;
-      if ((currentMs - repMs).abs() < windowMs) return true;
+          session.reps[i].timestamp.difference(session.startTime).inMilliseconds;
+      if (currentMs >= repMs - beforeMs && currentMs <= repMs + afterMs) {
+        return i;
+      }
     }
-    return false;
+    return -1;
   }
 
   int _repIndexAtProgress(double progressVal) {
@@ -72,21 +79,23 @@ class _WorkoutReviewScreenState extends ConsumerState<WorkoutReviewScreen> {
     return repIdx;
   }
 
-  void _syncModelAnimation() {
+  void _syncModelAnimation(int newAnimRepIndex) {
     final model = _modelKey.currentState;
     if (model == null) return;
 
     if (!_isPlaying) {
-      // Not in playback — model stays paused at rest pose
       model.resetToStart();
       return;
     }
 
-    if (_nearRep && !_wasNearRep) {
-      // Just entered a rep window — play animation
-      model.play();
-    } else if (!_nearRep && _wasNearRep) {
-      // Just left a rep window — pause and reset to standing
+    if (newAnimRepIndex >= 0 && newAnimRepIndex != _animatingRepIndex) {
+      // New rep — restart animation from beginning
+      model.resetToStart();
+      Future.delayed(const Duration(milliseconds: 50), () {
+        model.play();
+      });
+    } else if (newAnimRepIndex < 0 && _animatingRepIndex >= 0) {
+      // Left all rep windows — back to standing
       model.resetToStart();
     }
   }
@@ -100,12 +109,12 @@ class _WorkoutReviewScreenState extends ConsumerState<WorkoutReviewScreen> {
       if (_progress >= 0.98) {
         _currentRepIndex = -1;
         _progress = 0.0;
-        _nearRep = false;
-        _wasNearRep = false;
+        _animatingRepIndex = -1;
       }
       _startReplay();
     } else {
       _replayTimer?.cancel();
+      _animatingRepIndex = -1;
       _modelKey.currentState?.resetToStart();
     }
   }
@@ -119,37 +128,33 @@ class _WorkoutReviewScreenState extends ConsumerState<WorkoutReviewScreen> {
     _replayTimer = Timer.periodic(const Duration(milliseconds: tickMs), (_) {
       final increment = (tickMs * _playbackSpeed) / totalMs;
       final newProgress = (_progress + increment).clamp(0.0, 1.0);
-      final newNearRep = _isNearAnyRep(newProgress);
+      final newAnimRepIdx = _nearRepIndex(newProgress);
 
-      _wasNearRep = _nearRep;
+      _syncModelAnimation(newAnimRepIdx);
 
       setState(() {
         _progress = newProgress;
         _currentRepIndex = _repIndexAtProgress(newProgress);
-        _nearRep = newNearRep;
+        _animatingRepIndex = newAnimRepIdx;
       });
-
-      _syncModelAnimation();
 
       if (newProgress >= 1.0) {
         _replayTimer?.cancel();
-        setState(() {
-          _isPlaying = false;
-          _nearRep = false;
-        });
+        _animatingRepIndex = -1;
+        setState(() => _isPlaying = false);
         _modelKey.currentState?.resetToStart();
       }
     });
   }
 
   void _seekToPosition(double progressVal) {
-    _wasNearRep = _nearRep;
+    final newAnimRepIdx = _nearRepIndex(progressVal);
+    _syncModelAnimation(newAnimRepIdx);
     setState(() {
       _progress = progressVal.clamp(0.0, 1.0);
       _currentRepIndex = _repIndexAtProgress(_progress);
-      _nearRep = _isNearAnyRep(_progress);
+      _animatingRepIndex = newAnimRepIdx;
     });
-    _syncModelAnimation();
     if (_isPlaying) {
       _startReplay();
     }
@@ -351,7 +356,7 @@ class _WorkoutReviewScreenState extends ConsumerState<WorkoutReviewScreen> {
             ),
 
           // "Resting" indicator between reps during playback
-          if (_isPlaying && !_nearRep)
+          if (_isPlaying && _animatingRepIndex < 0)
             Center(
               child: Container(
                 padding:
