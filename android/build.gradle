@@ -12,16 +12,20 @@ subprojects {
 subprojects {
     project.evaluationDependsOn(":app")
 }
+// Provide the flutter extension to plugin subprojects so they can
+// resolve flutter.compileSdkVersion etc. during evaluation.
 subprojects { sub ->
     if (sub.name == "app") return
-    sub.afterEvaluate {
-        if (sub.plugins.hasPlugin("com.android.library")) {
-            sub.android {
-                if (!sub.android.compileSdkVersion) {
-                    compileSdk 35
-                }
-            }
-        }
+    def appFlutter = project(":app").extensions.findByName("flutter")
+    if (appFlutter && !sub.extensions.findByName("flutter")) {
+        sub.ext.set("flutter", [
+            compileSdkVersion: appFlutter.compileSdkVersion,
+            minSdkVersion:     appFlutter.minSdkVersion,
+            targetSdkVersion:  appFlutter.targetSdkVersion,
+            ndkVersion:        appFlutter.ndkVersion,
+            versionCode:       appFlutter.versionCode,
+            versionName:       appFlutter.versionName,
+        ])
     }
 }
 
