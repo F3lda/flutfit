@@ -2,12 +2,12 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:model_viewer_plus/model_viewer_plus.dart';
 
 import '../models/exercise_type.dart';
 import '../models/rep_data.dart';
 import '../models/workout_session.dart';
 import '../providers/providers.dart';
+import '../widgets/controllable_model_viewer.dart';
 import '../widgets/rep_timeline.dart';
 import '../widgets/stats_overlay.dart';
 
@@ -22,12 +22,15 @@ class WorkoutReviewScreen extends ConsumerStatefulWidget {
 }
 
 class _WorkoutReviewScreenState extends ConsumerState<WorkoutReviewScreen> {
+  final _modelKey = GlobalKey<ControllableModelViewerState>();
+
   bool _isPlaying = false;
   int _currentRepIndex = -1;
   double _progress = 0.0;
   Timer? _replayTimer;
   double _playbackSpeed = 1.0;
   bool _nearRep = false;
+  bool _wasNearRep = false; // track transitions
 
   WorkoutSession get session => widget.session;
 
@@ -37,14 +40,11 @@ class _WorkoutReviewScreenState extends ConsumerState<WorkoutReviewScreen> {
     super.dispose();
   }
 
-  /// Check if current timeline position is within a window around any rep.
   bool _isNearAnyRep(double progressVal) {
     if (session.reps.isEmpty) return false;
     final totalMs = session.totalDuration.inMilliseconds;
     if (totalMs <= 0) return false;
     final currentMs = progressVal * totalMs;
-
-    // Window: 1 second before to 1 second after a rep
     const windowMs = 1000;
     for (final rep in session.reps) {
       final repMs =
@@ -72,21 +72,41 @@ class _WorkoutReviewScreenState extends ConsumerState<WorkoutReviewScreen> {
     return repIdx;
   }
 
+  void _syncModelAnimation() {
+    final model = _modelKey.currentState;
+    if (model == null) return;
+
+    if (!_isPlaying) {
+      // Not in playback — model stays paused at rest pose
+      model.resetToStart();
+      return;
+    }
+
+    if (_nearRep && !_wasNearRep) {
+      // Just entered a rep window — play animation
+      model.play();
+    } else if (!_nearRep && _wasNearRep) {
+      // Just left a rep window — pause and reset to standing
+      model.resetToStart();
+    }
+  }
+
   void _togglePlayback() {
     if (session.reps.isEmpty) return;
     setState(() {
       _isPlaying = !_isPlaying;
     });
     if (_isPlaying) {
-      // If at or near end, restart from beginning
       if (_progress >= 0.98) {
         _currentRepIndex = -1;
         _progress = 0.0;
         _nearRep = false;
+        _wasNearRep = false;
       }
       _startReplay();
     } else {
       _replayTimer?.cancel();
+      _modelKey.currentState?.resetToStart();
     }
   }
 
@@ -99,12 +119,17 @@ class _WorkoutReviewScreenState extends ConsumerState<WorkoutReviewScreen> {
     _replayTimer = Timer.periodic(const Duration(milliseconds: tickMs), (_) {
       final increment = (tickMs * _playbackSpeed) / totalMs;
       final newProgress = (_progress + increment).clamp(0.0, 1.0);
+      final newNearRep = _isNearAnyRep(newProgress);
+
+      _wasNearRep = _nearRep;
 
       setState(() {
         _progress = newProgress;
         _currentRepIndex = _repIndexAtProgress(newProgress);
-        _nearRep = _isNearAnyRep(newProgress);
+        _nearRep = newNearRep;
       });
+
+      _syncModelAnimation();
 
       if (newProgress >= 1.0) {
         _replayTimer?.cancel();
@@ -112,16 +137,19 @@ class _WorkoutReviewScreenState extends ConsumerState<WorkoutReviewScreen> {
           _isPlaying = false;
           _nearRep = false;
         });
+        _modelKey.currentState?.resetToStart();
       }
     });
   }
 
   void _seekToPosition(double progressVal) {
+    _wasNearRep = _nearRep;
     setState(() {
       _progress = progressVal.clamp(0.0, 1.0);
       _currentRepIndex = _repIndexAtProgress(_progress);
       _nearRep = _isNearAnyRep(_progress);
     });
+    _syncModelAnimation();
     if (_isPlaying) {
       _startReplay();
     }
@@ -142,6 +170,17 @@ class _WorkoutReviewScreenState extends ConsumerState<WorkoutReviewScreen> {
       _currentRepIndex >= 0 && _currentRepIndex < session.reps.length
           ? session.reps[_currentRepIndex]
           : null;
+
+  String get _animationName {
+    switch (session.exerciseType) {
+      case ExerciseType.squats:
+        return 'Squat';
+      case ExerciseType.pushups:
+        return 'Pushup';
+      case ExerciseType.pullups:
+        return 'Pullup';
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -194,13 +233,7 @@ class _WorkoutReviewScreenState extends ConsumerState<WorkoutReviewScreen> {
             // 3D Model Viewer
             Expanded(
               flex: 3,
-              child: _ModelViewerSection(
-                session: session,
-                currentRep: _currentRep,
-                currentRepIndex: _currentRepIndex,
-                isPlaying: _isPlaying,
-                nearRep: _nearRep,
-              ),
+              child: _buildModelSection(),
             ),
 
             // Playback controls + timeline
@@ -226,6 +259,126 @@ class _WorkoutReviewScreenState extends ConsumerState<WorkoutReviewScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildModelSection() {
+    return Container(
+      margin: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFF16213E),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: Colors.white10),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        children: [
+          // Single persistent 3D model — controlled via JS, never reloaded
+          ControllableModelViewer(
+            key: _modelKey,
+            src: 'assets/models/humanoid.glb',
+            animationName: _animationName,
+            backgroundColor: const Color(0xFF16213E),
+            autoRotate: true,
+          ),
+
+          // Rep count overlay
+          Positioned(
+            top: 12,
+            right: 16,
+            child: Container(
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(
+                color: Colors.black54,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.repeat,
+                      color: session.exerciseType.color, size: 20),
+                  const SizedBox(width: 6),
+                  Text(
+                    '${session.totalReps} reps',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          // Current rep indicator during replay
+          if (_currentRep != null && _isPlaying)
+            Positioned(
+              top: 12,
+              left: 16,
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 200),
+                child: Container(
+                  key: ValueKey(_currentRep!.repNumber),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: session.exerciseType.color.withOpacity(0.85),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'Rep #${_currentRep!.repNumber}',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      Text(
+                        '${_currentRep!.peakAcceleration.toStringAsFixed(1)} m/s\u00B2',
+                        style: const TextStyle(
+                          color: Colors.white70,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+
+          // "Resting" indicator between reps during playback
+          if (_isPlaying && !_nearRep)
+            Center(
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                decoration: BoxDecoration(
+                  color: Colors.black54,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Text(
+                  'Resting...',
+                  style: TextStyle(color: Colors.white38, fontSize: 14),
+                ),
+              ),
+            ),
+
+          // Placeholder
+          if (session.totalReps == 0)
+            const Center(
+              child: Text(
+                'No reps recorded',
+                style: TextStyle(color: Colors.white38, fontSize: 16),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -266,7 +419,6 @@ class _PlaybackControls extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Progress bar — seeks to exact position, not just rep
           SliderTheme(
             data: SliderThemeData(
               trackHeight: 4,
@@ -282,7 +434,6 @@ class _PlaybackControls extends StatelessWidget {
             ),
           ),
 
-          // Controls row
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -296,14 +447,14 @@ class _PlaybackControls extends StatelessWidget {
 
               const SizedBox(width: 16),
 
-              // Prev rep
+              // Prev rep / go to start
               IconButton(
                 icon: const Icon(Icons.skip_previous, color: Colors.white70),
                 iconSize: 28,
                 onPressed: currentRepIndex > 0
                     ? () => onSeekToRep(
                         session.reps[currentRepIndex - 1].repNumber)
-                    : currentRepIndex == 0 || progress > 0
+                    : progress > 0
                         ? () => onSeekToPosition(0.0)
                         : null,
               ),
@@ -391,164 +542,5 @@ class _PlaybackControls extends StatelessWidget {
     final m = d.inMinutes;
     final s = d.inSeconds % 60;
     return '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
-  }
-}
-
-class _ModelViewerSection extends StatelessWidget {
-  final WorkoutSession session;
-  final RepData? currentRep;
-  final int currentRepIndex;
-  final bool isPlaying;
-  final bool nearRep;
-
-  const _ModelViewerSection({
-    required this.session,
-    required this.currentRep,
-    required this.currentRepIndex,
-    required this.isPlaying,
-    required this.nearRep,
-  });
-
-  String get _animationName {
-    switch (session.exerciseType) {
-      case ExerciseType.squats:
-        return 'Squat';
-      case ExerciseType.pushups:
-        return 'Pushup';
-      case ExerciseType.pullups:
-        return 'Pullup';
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    // Determine if the model should be animating:
-    // - Always animate if not in playback mode (idle browsing)
-    // - During playback, only animate near rep points
-    final shouldAnimate = !isPlaying || nearRep;
-
-    return Container(
-      margin: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: const Color(0xFF16213E),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white10),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Stack(
-        children: [
-          // 3D Model — use Key to force rebuild only when animation
-          // state actually changes (avoids constant WebView reloads)
-          KeyedSubtree(
-            key: ValueKey('model_anim_$shouldAnimate'),
-            child: ModelViewer(
-              src: 'assets/models/humanoid.glb',
-              alt: '3D exercise figure',
-              autoPlay: shouldAnimate,
-              autoRotate: !isPlaying,
-              cameraControls: true,
-              backgroundColor: const Color(0xFF16213E),
-              animationName: _animationName,
-            ),
-          ),
-
-          // Rep count overlay
-          Positioned(
-            top: 12,
-            right: 16,
-            child: Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              decoration: BoxDecoration(
-                color: Colors.black54,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.repeat,
-                      color: session.exerciseType.color, size: 20),
-                  const SizedBox(width: 6),
-                  Text(
-                    '${session.totalReps} reps',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-
-          // Current rep indicator during replay
-          if (currentRep != null)
-            Positioned(
-              top: 12,
-              left: 16,
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 200),
-                child: Container(
-                  key: ValueKey(currentRep!.repNumber),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: session.exerciseType.color.withOpacity(0.85),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        'Rep #${currentRep!.repNumber}',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      Text(
-                        '${currentRep!.peakAcceleration.toStringAsFixed(1)} m/s\u00B2',
-                        style: const TextStyle(
-                          color: Colors.white70,
-                          fontSize: 11,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-
-          // "Resting" indicator between reps during playback
-          if (isPlaying && !nearRep)
-            Center(
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                decoration: BoxDecoration(
-                  color: Colors.black54,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Text(
-                  'Resting...',
-                  style: TextStyle(color: Colors.white38, fontSize: 14),
-                ),
-              ),
-            ),
-
-          // Placeholder hint
-          if (session.totalReps == 0)
-            const Center(
-              child: Text(
-                'No reps recorded',
-                style: TextStyle(color: Colors.white38, fontSize: 16),
-              ),
-            ),
-        ],
-      ),
-    );
   }
 }
