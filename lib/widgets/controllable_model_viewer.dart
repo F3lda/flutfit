@@ -24,14 +24,27 @@ class ControllableModelViewerState extends State<ControllableModelViewer> {
     _webViewController = controller;
   }
 
-  /// Play the current animation.
+  /// Play the current animation once (no loop).
   Future<void> play() async {
     final name = widget.animationName;
     if (_webViewController == null || name == null) return;
     await _webViewController!.runJavaScript('''
       (function() {
         var mv = document.querySelector('model-viewer');
-        if (mv) { mv.animationName = '$name'; mv.play(); }
+        if (mv) {
+          mv.animationName = '$name';
+          mv.currentTime = 0;
+          mv.play();
+          // Poll to stop at end of animation (prevents looping)
+          clearInterval(window._animPoll);
+          window._animPoll = setInterval(function() {
+            if (mv.duration > 0 && mv.currentTime >= mv.duration - 0.05) {
+              mv.currentTime = 0;
+              mv.pause();
+              clearInterval(window._animPoll);
+            }
+          }, 50);
+        }
       })();
     ''');
   }
@@ -52,6 +65,7 @@ class ControllableModelViewerState extends State<ControllableModelViewer> {
     if (_webViewController == null) return;
     await _webViewController!.runJavaScript('''
       (function() {
+        clearInterval(window._animPoll);
         var mv = document.querySelector('model-viewer');
         if (mv) { mv.currentTime = 0; mv.pause(); }
       })();

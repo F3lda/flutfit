@@ -226,58 +226,50 @@ def make_squat_keyframes(json_data):
     spine_lean = quat_from_axis_angle([1, 0, 0], 15)
     spine_squat = quat_mul(spine_rot, spine_lean)
 
-    # 5 keyframes: stand -> squat -> stand -> squat -> stand (2 reps)
-    times = [0.0, 1.0, 2.0, 3.0, 4.0]
+    # 3 keyframes: stand -> squat -> stand (1 rep, 2 seconds)
 
     return {
         HIPS: {
             'translation': [
                 (0.0, hips_trans), (1.0, hips_squat_trans),
-                (2.0, hips_trans), (3.0, hips_squat_trans),
-                (4.0, hips_trans),
+                (2.0, hips_trans),
             ],
             'rotation': [
                 (0.0, hips_rot), (1.0, hips_rot),
-                (2.0, hips_rot), (3.0, hips_rot),
-                (4.0, hips_rot),
+                (2.0, hips_rot),
             ],
         },
         SPINE: {
             'rotation': [
                 (0.0, spine_rot), (1.0, spine_squat),
-                (2.0, spine_rot), (3.0, spine_squat),
-                (4.0, spine_rot),
+                (2.0, spine_rot),
             ],
         },
         L_UPLEG: {
             'rotation': [
                 (0.0, l_upleg_rot), (1.0, l_upleg_squat),
-                (2.0, l_upleg_rot), (3.0, l_upleg_squat),
-                (4.0, l_upleg_rot),
+                (2.0, l_upleg_rot),
             ],
         },
         R_UPLEG: {
             'rotation': [
                 (0.0, r_upleg_rot), (1.0, r_upleg_squat),
-                (2.0, r_upleg_rot), (3.0, r_upleg_squat),
-                (4.0, r_upleg_rot),
+                (2.0, r_upleg_rot),
             ],
         },
         L_LEG: {
             'rotation': [
                 (0.0, l_leg_rot), (1.0, l_leg_squat),
-                (2.0, l_leg_rot), (3.0, l_leg_squat),
-                (4.0, l_leg_rot),
+                (2.0, l_leg_rot),
             ],
         },
         R_LEG: {
             'rotation': [
                 (0.0, r_leg_rot), (1.0, r_leg_squat),
-                (2.0, r_leg_rot), (3.0, r_leg_squat),
-                (4.0, r_leg_rot),
+                (2.0, r_leg_rot),
             ],
         },
-    }, 4.0
+    }, 2.0
 
 def make_pushup_keyframes(json_data):
     """Generate pushup animation keyframes."""
@@ -315,49 +307,43 @@ def make_pushup_keyframes(json_data):
     # Down position: hips lower
     hips_down_trans = [hips_pushup_trans[0], hips_pushup_trans[1] - 0.15, hips_pushup_trans[2]]
 
-    # 5 keyframes: plank -> down -> up -> down -> up
+    # 3 keyframes: plank -> down -> up (1 rep, 2 seconds)
     return {
         HIPS: {
             'translation': [
                 (0.0, hips_pushup_trans), (1.0, hips_down_trans),
-                (2.0, hips_pushup_trans), (3.0, hips_down_trans),
-                (4.0, hips_pushup_trans),
+                (2.0, hips_pushup_trans),
             ],
             'rotation': [
                 (0.0, hips_pushup_rot), (1.0, hips_pushup_rot),
-                (2.0, hips_pushup_rot), (3.0, hips_pushup_rot),
-                (4.0, hips_pushup_rot),
+                (2.0, hips_pushup_rot),
             ],
         },
         L_ARM: {
             'rotation': [
                 (0.0, l_arm_pushup), (1.0, l_arm_pushup),
-                (2.0, l_arm_pushup), (3.0, l_arm_pushup),
-                (4.0, l_arm_pushup),
+                (2.0, l_arm_pushup),
             ],
         },
         R_ARM: {
             'rotation': [
                 (0.0, r_arm_pushup), (1.0, r_arm_pushup),
-                (2.0, r_arm_pushup), (3.0, r_arm_pushup),
-                (4.0, r_arm_pushup),
+                (2.0, r_arm_pushup),
             ],
         },
         L_FOREARM: {
             'rotation': [
                 (0.0, l_forearm_rot), (1.0, l_forearm_down),
-                (2.0, l_forearm_rot), (3.0, l_forearm_down),
-                (4.0, l_forearm_rot),
+                (2.0, l_forearm_rot),
             ],
         },
         R_FOREARM: {
             'rotation': [
                 (0.0, r_forearm_rot), (1.0, r_forearm_down),
-                (2.0, r_forearm_rot), (3.0, r_forearm_down),
-                (4.0, r_forearm_rot),
+                (2.0, r_forearm_rot),
             ],
         },
-    }, 4.0
+    }, 2.0
 
 def make_pullup_keyframes(json_data):
     """Generate pullup animation keyframes."""
@@ -389,44 +375,39 @@ def make_pullup_keyframes(json_data):
     hips_hang = [hips_trans[0], hips_trans[1] - 0.15, hips_trans[2]]
     hips_up = [hips_trans[0], hips_trans[1] + 0.25, hips_trans[2]]
 
-    # 5 keyframes: hang -> up -> hang -> up -> hang
+    # 3 keyframes: hang -> up -> hang (1 rep, 2 seconds)
     return {
         HIPS: {
             'translation': [
                 (0.0, hips_hang), (1.0, hips_up),
-                (2.0, hips_hang), (3.0, hips_up),
-                (4.0, hips_hang),
+                (2.0, hips_hang),
             ],
         },
         L_ARM: {
             'rotation': [
                 (0.0, l_arm_up), (1.0, l_arm_up),
-                (2.0, l_arm_up), (3.0, l_arm_up),
-                (4.0, l_arm_up),
+                (2.0, l_arm_up),
             ],
         },
         R_ARM: {
             'rotation': [
                 (0.0, r_arm_up), (1.0, r_arm_up),
-                (2.0, r_arm_up), (3.0, r_arm_up),
-                (4.0, r_arm_up),
+                (2.0, r_arm_up),
             ],
         },
         L_FOREARM: {
             'rotation': [
                 (0.0, l_forearm_rot), (1.0, l_forearm_bent),
-                (2.0, l_forearm_rot), (3.0, l_forearm_bent),
-                (4.0, l_forearm_rot),
+                (2.0, l_forearm_rot),
             ],
         },
         R_FOREARM: {
             'rotation': [
                 (0.0, r_forearm_rot), (1.0, r_forearm_bent),
-                (2.0, r_forearm_rot), (3.0, r_forearm_bent),
-                (4.0, r_forearm_rot),
+                (2.0, r_forearm_rot),
             ],
         },
-    }, 4.0
+    }, 2.0
 
 
 def main():
