@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:model_viewer_plus/model_viewer_plus.dart';
 
+import '../models/exercise_type.dart';
 import '../models/rep_data.dart';
 import '../models/workout_session.dart';
 import '../providers/providers.dart';
@@ -386,10 +387,14 @@ class _ModelViewerSection extends StatelessWidget {
     required this.isPlaying,
   });
 
-  String get _modelAsset {
+  String get _animationName {
     switch (session.exerciseType) {
-      case _:
-        return 'assets/models/humanoid.glb';
+      case ExerciseType.squats:
+        return 'Squat';
+      case ExerciseType.pushups:
+        return 'Pushup';
+      case ExerciseType.pullups:
+        return 'Pullup';
     }
   }
 
@@ -407,13 +412,13 @@ class _ModelViewerSection extends StatelessWidget {
         children: [
           // 3D Model
           ModelViewer(
-            src: _modelAsset,
+            src: 'assets/models/humanoid.glb',
             alt: '3D exercise figure',
-            autoPlay: true,
+            autoPlay: isPlaying,
             autoRotate: !isPlaying,
             cameraControls: true,
             backgroundColor: const Color(0xFF16213E),
-            animationName: null,
+            animationName: _animationName,
           ),
 
           // Rep count overlay
