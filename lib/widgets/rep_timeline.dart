@@ -6,11 +6,15 @@ import '../models/workout_session.dart';
 class RepTimeline extends StatefulWidget {
   final WorkoutSession session;
   final ValueChanged<int>? onRepSelected;
+  final int? activeRepNumber;
+  final double? progress; // 0..1 playback progress
 
   const RepTimeline({
     super.key,
     required this.session,
     this.onRepSelected,
+    this.activeRepNumber,
+    this.progress,
   });
 
   @override
@@ -18,126 +22,135 @@ class RepTimeline extends StatefulWidget {
 }
 
 class _RepTimelineState extends State<RepTimeline> {
-  int? _selectedRep;
+  int? _tappedRep;
+
+  int? get _selectedRep => widget.activeRepNumber ?? _tappedRep;
 
   @override
   Widget build(BuildContext context) {
     final reps = widget.session.reps;
     if (reps.isEmpty) {
       return const SizedBox(
-        height: 60,
-        child: Center(child: Text('No reps recorded')),
+        height: 40,
+        child: Center(
+          child: Text('No reps recorded',
+              style: TextStyle(color: Colors.grey)),
+        ),
       );
     }
 
     final avgDuration = widget.session.averageRepDuration;
     final totalMs = widget.session.totalDuration.inMilliseconds.toDouble();
 
-    return SingleChildScrollView(
-      child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
+    return SizedBox(
+      height: 60,
+      child: LayoutBuilder(builder: (context, constraints) {
+        final width = constraints.maxWidth - 32;
+        return Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Text(
-            'Timeline',
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              // Background track
+              Positioned(
+                left: 0,
+                right: 0,
+                top: 20,
+                child: Container(
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade800,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
                 ),
-          ),
-        ),
-        const SizedBox(height: 8),
-        SizedBox(
-          height: 80,
-          child: LayoutBuilder(builder: (context, constraints) {
-            final width = constraints.maxWidth - 32; // padding
-            return Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Stack(
-                children: [
-                  // Background track
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    top: 25,
-                    child: Container(
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: Colors.grey.shade300,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
+              ),
+
+              // Progress fill
+              if (widget.progress != null)
+                Positioned(
+                  left: 0,
+                  top: 20,
+                  child: Container(
+                    height: 4,
+                    width: widget.progress! * width,
+                    decoration: BoxDecoration(
+                      color: widget.session.exerciseType.color.withOpacity(0.5),
+                      borderRadius: BorderRadius.circular(2),
                     ),
                   ),
-                  // Rep markers
-                  ...reps.map((rep) {
-                    final posMs = rep.timestamp
-                        .difference(widget.session.startTime)
-                        .inMilliseconds;
-                    final fraction =
-                        totalMs > 0 ? (posMs / totalMs).clamp(0.0, 1.0) : 0.0;
-                    final x = fraction * width;
-                    final color = _repColor(rep, avgDuration);
-                    final isSelected = _selectedRep == rep.repNumber;
+                ),
 
-                    return Positioned(
-                      left: x - (isSelected ? 10 : 7),
-                      top: isSelected ? 14 : 18,
-                      child: GestureDetector(
-                        onTap: () {
-                          setState(() => _selectedRep = rep.repNumber);
-                          widget.onRepSelected?.call(rep.repNumber);
-                        },
-                        child: Column(
-                          children: [
-                            Container(
-                              width: isSelected ? 20 : 14,
-                              height: isSelected ? 20 : 14,
-                              decoration: BoxDecoration(
-                                color: color,
-                                shape: BoxShape.circle,
-                                border: isSelected
-                                    ? Border.all(color: Colors.white, width: 2)
-                                    : null,
-                                boxShadow: isSelected
-                                    ? [
-                                        BoxShadow(
-                                          color: color.withOpacity(0.5),
-                                          blurRadius: 6,
-                                        )
-                                      ]
-                                    : null,
-                              ),
-                            ),
-                            if (isSelected)
-                              Text(
-                                '#${rep.repNumber}',
-                                style: const TextStyle(fontSize: 10),
-                              ),
-                          ],
+              // Playback cursor
+              if (widget.progress != null)
+                Positioned(
+                  left: widget.progress! * width - 1,
+                  top: 14,
+                  child: Container(
+                    width: 2,
+                    height: 16,
+                    color: Colors.white.withOpacity(0.6),
+                  ),
+                ),
+
+              // Rep markers
+              ...reps.map((rep) {
+                final posMs = rep.timestamp
+                    .difference(widget.session.startTime)
+                    .inMilliseconds;
+                final fraction =
+                    totalMs > 0 ? (posMs / totalMs).clamp(0.0, 1.0) : 0.0;
+                final x = fraction * width;
+                final color = _repColor(rep, avgDuration);
+                final isSelected = _selectedRep == rep.repNumber;
+                // Has this rep been "played" yet?
+                final isPlayed = widget.progress != null &&
+                    widget.progress! >= fraction;
+
+                return Positioned(
+                  left: x - (isSelected ? 10 : 6),
+                  top: isSelected ? 10 : 14,
+                  child: GestureDetector(
+                    onTap: () {
+                      setState(() => _tappedRep = rep.repNumber);
+                      widget.onRepSelected?.call(rep.repNumber);
+                    },
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: isSelected ? 20 : 12,
+                          height: isSelected ? 20 : 12,
+                          decoration: BoxDecoration(
+                            color: isPlayed ? color : color.withOpacity(0.3),
+                            shape: BoxShape.circle,
+                            border: isSelected
+                                ? Border.all(color: Colors.white, width: 2)
+                                : null,
+                            boxShadow: isSelected
+                                ? [
+                                    BoxShadow(
+                                      color: color.withOpacity(0.5),
+                                      blurRadius: 6,
+                                    )
+                                  ]
+                                : null,
+                          ),
                         ),
-                      ),
-                    );
-                  }),
-                ],
-              ),
-            );
-          }),
-        ),
-        // Legend
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Row(
-            children: [
-              _legendDot(Colors.green, 'Consistent'),
-              const SizedBox(width: 12),
-              _legendDot(Colors.orange, 'Slowing'),
-              const SizedBox(width: 12),
-              _legendDot(Colors.red, 'Slow'),
+                        if (isSelected)
+                          Text(
+                            '#${rep.repNumber}',
+                            style: const TextStyle(
+                                fontSize: 9, color: Colors.white70),
+                          ),
+                      ],
+                    ),
+                  ),
+                );
+              }),
             ],
           ),
-        ),
-      ],
-    ),
+        );
+      }),
     );
   }
 
@@ -153,19 +166,5 @@ class _RepTimelineState extends State<RepTimeline> {
       case RepPace.significantlySlower:
         return Colors.red;
     }
-  }
-
-  Widget _legendDot(Color color, String label) {
-    return Row(
-      children: [
-        Container(
-          width: 8,
-          height: 8,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-        ),
-        const SizedBox(width: 4),
-        Text(label, style: const TextStyle(fontSize: 11, color: Colors.grey)),
-      ],
-    );
   }
 }
