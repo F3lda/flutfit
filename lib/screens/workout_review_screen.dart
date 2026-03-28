@@ -67,7 +67,7 @@ class WorkoutReviewScreen extends ConsumerWidget {
 
             // Timeline
             Expanded(
-              flex: 1,
+              flex: 2,
               child: RepTimeline(
                 session: session,
                 onRepSelected: (repNumber) {

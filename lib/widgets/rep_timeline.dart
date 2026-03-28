@@ -33,7 +33,8 @@ class _RepTimelineState extends State<RepTimeline> {
     final avgDuration = widget.session.averageRepDuration;
     final totalMs = widget.session.totalDuration.inMilliseconds.toDouble();
 
-    return Column(
+    return SingleChildScrollView(
+      child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
@@ -136,6 +137,7 @@ class _RepTimelineState extends State<RepTimeline> {
           ),
         ),
       ],
+    ),
     );
   }
 
