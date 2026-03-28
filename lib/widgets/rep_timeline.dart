@@ -47,7 +47,7 @@ class _RepTimelineState extends State<RepTimeline> {
         ),
         const SizedBox(height: 8),
         SizedBox(
-          height: 60,
+          height: 80,
           child: LayoutBuilder(builder: (context, constraints) {
             final width = constraints.maxWidth - 32; // padding
             return Padding(
