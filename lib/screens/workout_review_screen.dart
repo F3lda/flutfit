@@ -42,6 +42,7 @@ class _WorkoutReviewScreenState extends ConsumerState<WorkoutReviewScreen> {
   /// Find which rep's animation window we're inside.
   /// Returns the rep index, or -1 if between reps.
   /// Window: 0.3s before rep → 2s after rep (one full animation cycle).
+  /// When windows overlap, picks the closest rep by timestamp.
   int _nearRepIndex(double progressVal) {
     if (session.reps.isEmpty) return -1;
     final totalMs = session.totalDuration.inMilliseconds;
@@ -51,14 +52,21 @@ class _WorkoutReviewScreenState extends ConsumerState<WorkoutReviewScreen> {
     const beforeMs = 300; // small lead-in
     const afterMs = 2000; // animation is 2s per rep cycle
 
+    int bestIdx = -1;
+    double bestDist = double.infinity;
+
     for (int i = 0; i < session.reps.length; i++) {
       final repMs =
           session.reps[i].timestamp.difference(session.startTime).inMilliseconds;
       if (currentMs >= repMs - beforeMs && currentMs <= repMs + afterMs) {
-        return i;
+        final dist = (currentMs - repMs).abs();
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestIdx = i;
+        }
       }
     }
-    return -1;
+    return bestIdx;
   }
 
   int _repIndexAtProgress(double progressVal) {
