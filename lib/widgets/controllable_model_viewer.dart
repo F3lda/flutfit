@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
@@ -24,6 +26,7 @@ class ControllableModelViewerState extends State<ControllableModelViewer> {
   late final WebViewController _webController;
   HttpServer? _server;
   bool _ready = false;
+  String _debugInfo = 'Loading...';
 
   @override
   void initState() {
@@ -32,49 +35,79 @@ class ControllableModelViewerState extends State<ControllableModelViewer> {
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setBackgroundColor(const Color(0xFF16213E))
       ..setNavigationDelegate(NavigationDelegate(
-        onPageFinished: (_) {
-          _ready = true;
+        onPageFinished: (url) {
+          setState(() {
+            _ready = true;
+            _debugInfo = 'Page loaded: $url';
+          });
           if (widget.animationName != null) {
             _webController.runJavaScript(
               'document.getElementById("mv").animationName = "${widget.animationName}";',
             );
           }
         },
+        onWebResourceError: (error) {
+          setState(() {
+            _debugInfo = 'Error: ${error.description} (${error.errorCode})';
+          });
+        },
       ));
     _startServer();
   }
 
   Future<void> _startServer() async {
-    // Load assets into memory
-    final glbBytes = await rootBundle.load('assets/models/humanoid.glb');
-    final htmlString = await rootBundle.loadString('assets/viewer.html');
+    try {
+      // Load assets into memory
+      final ByteData glbByteData =
+          await rootBundle.load('assets/models/humanoid.glb');
+      final Uint8List glbBytes = glbByteData.buffer.asUint8List(
+        glbByteData.offsetInBytes,
+        glbByteData.lengthInBytes,
+      );
+      final String htmlString =
+          await rootBundle.loadString('assets/viewer.html');
+      final List<int> htmlBytes = utf8.encode(htmlString);
 
-    // Start local HTTP server
-    _server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-    final port = _server!.port;
+      // Start local HTTP server on loopback
+      _server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      final port = _server!.port;
 
-    _server!.listen((request) {
-      final path = request.uri.path;
-      if (path == '/' || path == '/viewer.html') {
-        request.response
-          ..headers.contentType = ContentType.html
-          ..add(htmlString.codeUnits)
-          ..close();
-      } else if (path == '/models/humanoid.glb') {
-        request.response
-          ..headers.contentType = ContentType.binary
-          ..headers.set('Content-Length', glbBytes.lengthInBytes.toString())
-          ..add(glbBytes.buffer.asUint8List())
-          ..close();
-      } else {
-        request.response
-          ..statusCode = 404
-          ..close();
-      }
-    });
+      setState(() => _debugInfo = 'Server on port $port');
 
-    // Load the page from our local server
-    _webController.loadRequest(Uri.parse('http://127.0.0.1:$port/'));
+      _server!.listen((HttpRequest request) async {
+        final path = request.uri.path;
+        try {
+          if (path == '/' || path == '/viewer.html') {
+            request.response.headers
+                .set('Content-Type', 'text/html; charset=utf-8');
+            request.response.headers
+                .set('Content-Length', htmlBytes.length.toString());
+            request.response.add(htmlBytes);
+            await request.response.close();
+          } else if (path == '/models/humanoid.glb') {
+            request.response.headers
+                .set('Content-Type', 'application/octet-stream');
+            request.response.headers
+                .set('Content-Length', glbBytes.length.toString());
+            request.response.add(glbBytes);
+            await request.response.close();
+          } else {
+            request.response.statusCode = 404;
+            await request.response.close();
+          }
+        } catch (e) {
+          try {
+            request.response.statusCode = 500;
+            await request.response.close();
+          } catch (_) {}
+        }
+      });
+
+      // Load the page
+      _webController.loadRequest(Uri.parse('http://127.0.0.1:$port/'));
+    } catch (e) {
+      setState(() => _debugInfo = 'Server error: $e');
+    }
   }
 
   /// Play the current animation.
@@ -107,6 +140,23 @@ class ControllableModelViewerState extends State<ControllableModelViewer> {
 
   @override
   Widget build(BuildContext context) {
-    return WebViewWidget(controller: _webController);
+    return Stack(
+      children: [
+        WebViewWidget(controller: _webController),
+        // Temporary debug overlay
+        Positioned(
+          bottom: 4,
+          left: 4,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            color: Colors.black54,
+            child: Text(
+              _debugInfo,
+              style: const TextStyle(color: Colors.yellow, fontSize: 9),
+            ),
+          ),
+        ),
+      ],
+    );
   }
 }
