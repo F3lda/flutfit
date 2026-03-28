@@ -114,17 +114,6 @@ class RepDetector {
     }
   }
 
-  double _getAxisValue(SensorReading reading, Axis3D axis) {
-    switch (axis) {
-      case Axis3D.x:
-        return reading.x;
-      case Axis3D.y:
-        return reading.y;
-      case Axis3D.z:
-        return reading.z;
-    }
-  }
-
   void stop() {
     _sub?.cancel();
     _sub = null;

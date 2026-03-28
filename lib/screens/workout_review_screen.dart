@@ -277,10 +277,7 @@ class _WorkoutReviewScreenState extends ConsumerState<WorkoutReviewScreen> {
           // Single persistent 3D model — controlled via JS, never reloaded
           ControllableModelViewer(
             key: _modelKey,
-            src: 'assets/models/humanoid.glb',
             animationName: _animationName,
-            backgroundColor: const Color(0xFF16213E),
-            autoRotate: true,
           ),
 
           // Rep count overlay
