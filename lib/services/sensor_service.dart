@@ -25,7 +25,7 @@ class SensorService {
 
   // Low-pass filter state
   double _fx = 0, _fy = 0, _fz = 0;
-  static const double _alpha = 0.3; // smoothing factor (0 = very smooth, 1 = raw)
+  static const double _alpha = 0.5; // smoothing factor (0 = very smooth, 1 = raw)
 
   /// Gravity vector captured during calibration.
   SensorReading? gravityVector;

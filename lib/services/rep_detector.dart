@@ -20,19 +20,19 @@ class DetectionConfig {
     switch (type) {
       case ExerciseType.squats:
         return const DetectionConfig(
-          threshold: 2.5,
+          threshold: 1.2,
           debounce: Duration(milliseconds: 800),
           primaryAxis: Axis3D.z,
         );
       case ExerciseType.pushups:
         return const DetectionConfig(
-          threshold: 2.0,
+          threshold: 1.0,
           debounce: Duration(milliseconds: 700),
           primaryAxis: Axis3D.x,
         );
       case ExerciseType.pullups:
         return const DetectionConfig(
-          threshold: 2.5,
+          threshold: 1.2,
           debounce: Duration(milliseconds: 900),
           primaryAxis: Axis3D.z,
         );
@@ -74,8 +74,8 @@ class RepDetector {
   }
 
   void _processReading(SensorReading reading) {
-    // Get value on the primary axis
-    final value = _getAxisValue(reading, config.primaryAxis).abs();
+    // Use magnitude (orientation-independent) — phone position in pocket varies
+    final value = reading.magnitude;
 
     if (value > config.threshold) {
       // We're above threshold — track the peak
