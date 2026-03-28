@@ -414,8 +414,8 @@ class _ModelViewerSection extends StatelessWidget {
           ModelViewer(
             src: 'assets/models/humanoid.glb',
             alt: '3D exercise figure',
-            autoPlay: isPlaying,
-            autoRotate: !isPlaying,
+            autoPlay: true,
+            autoRotate: true,
             cameraControls: true,
             backgroundColor: const Color(0xFF16213E),
             animationName: _animationName,
