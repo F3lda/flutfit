@@ -87,6 +87,16 @@ class _WorkoutReviewScreenState extends ConsumerState<WorkoutReviewScreen> {
     return repIdx;
   }
 
+  /// Compute animation speed for a rep: scale the 2s animation to match
+  /// the actual rep duration. Clamped to 0.5x–3x to keep it natural.
+  double _animSpeedForRep(int repIndex) {
+    const animDurationMs = 2000.0; // GLB animation is 2 seconds
+    final rep = session.reps[repIndex];
+    final repDurationMs = rep.durationFromPrevious.inMilliseconds.toDouble();
+    if (repDurationMs <= 0) return 1.0; // first rep has no duration
+    return (animDurationMs / repDurationMs).clamp(0.5, 3.0);
+  }
+
   void _syncModelAnimation(int newAnimRepIndex) {
     final model = _modelKey.currentState;
     if (model == null) return;
@@ -97,10 +107,11 @@ class _WorkoutReviewScreenState extends ConsumerState<WorkoutReviewScreen> {
     }
 
     if (newAnimRepIndex >= 0 && newAnimRepIndex != _animatingRepIndex) {
-      // New rep — restart animation from beginning
+      // New rep — restart animation scaled to rep speed
+      final speed = _animSpeedForRep(newAnimRepIndex);
       model.resetToStart();
       Future.delayed(const Duration(milliseconds: 50), () {
-        model.play();
+        model.play(speed: speed);
       });
     } else if (newAnimRepIndex < 0 && _animatingRepIndex >= 0) {
       // Left all rep windows — back to standing

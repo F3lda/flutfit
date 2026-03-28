@@ -25,7 +25,8 @@ class ControllableModelViewerState extends State<ControllableModelViewer> {
   }
 
   /// Play the current animation once (no loop).
-  Future<void> play() async {
+  /// [speed] scales playback rate: 1.0 = normal, 2.0 = double speed, etc.
+  Future<void> play({double speed = 1.0}) async {
     final name = widget.animationName;
     if (_webViewController == null || name == null) return;
     await _webViewController!.runJavaScript('''
@@ -33,6 +34,7 @@ class ControllableModelViewerState extends State<ControllableModelViewer> {
         var mv = document.querySelector('model-viewer');
         if (mv) {
           mv.animationName = '$name';
+          mv.timeScale = $speed;
           mv.currentTime = 0;
           mv.play();
           // Poll to stop at end of animation (prevents looping)
