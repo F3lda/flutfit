@@ -6,13 +6,14 @@ import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
 
 import '../models/exercise_type.dart';
-import '../models/rep_data.dart';
-import '../models/workout_session.dart';
+import '../models/rep_data.dart' as models;
+import '../models/workout_session.dart' as models;
 
 part 'app_database.g.dart';
 
 // ── Tables ──────────────────────────────────────────────────────────────────
 
+@DataClassName('WorkoutSessionRow')
 class WorkoutSessions extends Table {
   TextColumn get id => text()();
   IntColumn get exerciseType => intEnum<ExerciseType>()();
@@ -24,6 +25,7 @@ class WorkoutSessions extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+@DataClassName('RepDataRow')
 class RepDatas extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get sessionId =>
@@ -47,7 +49,7 @@ class AppDatabase extends _$AppDatabase {
 
   // ── Workout CRUD ──────────────────────────────────────────────────────
 
-  Future<void> insertSession(WorkoutSession session) async {
+  Future<void> insertSession(models.WorkoutSession session) async {
     await into(workoutSessions).insert(WorkoutSessionsCompanion.insert(
       id: session.id,
       exerciseType: session.exerciseType,
@@ -62,7 +64,7 @@ class AppDatabase extends _$AppDatabase {
         .write(WorkoutSessionsCompanion(endTime: Value(endTime)));
   }
 
-  Future<void> insertRep(String sessionId, RepData rep) async {
+  Future<void> insertRep(String sessionId, models.RepData rep) async {
     await into(repDatas).insert(RepDatasCompanion.insert(
       sessionId: sessionId,
       repNumber: rep.repNumber,
@@ -72,15 +74,15 @@ class AppDatabase extends _$AppDatabase {
     ));
   }
 
-  Future<List<WorkoutSession>> getAllSessions() async {
+  Future<List<models.WorkoutSession>> getAllSessions() async {
     final rows = await (select(workoutSessions)
           ..orderBy([(t) => OrderingTerm.desc(t.startTime)]))
         .get();
 
-    final sessions = <WorkoutSession>[];
+    final sessions = <models.WorkoutSession>[];
     for (final row in rows) {
       final reps = await _getRepsForSession(row.id);
-      sessions.add(WorkoutSession(
+      sessions.add(models.WorkoutSession(
         id: row.id,
         exerciseType: row.exerciseType,
         startTime: row.startTime,
@@ -92,14 +94,14 @@ class AppDatabase extends _$AppDatabase {
     return sessions;
   }
 
-  Future<WorkoutSession?> getSession(String sessionId) async {
+  Future<models.WorkoutSession?> getSession(String sessionId) async {
     final row = await (select(workoutSessions)
           ..where((t) => t.id.equals(sessionId)))
         .getSingleOrNull();
     if (row == null) return null;
 
     final reps = await _getRepsForSession(sessionId);
-    return WorkoutSession(
+    return models.WorkoutSession(
       id: row.id,
       exerciseType: row.exerciseType,
       startTime: row.startTime,
@@ -109,13 +111,13 @@ class AppDatabase extends _$AppDatabase {
     );
   }
 
-  Future<List<RepData>> _getRepsForSession(String sessionId) async {
+  Future<List<models.RepData>> _getRepsForSession(String sessionId) async {
     final rows = await (select(repDatas)
           ..where((t) => t.sessionId.equals(sessionId))
           ..orderBy([(t) => OrderingTerm.asc(t.repNumber)]))
         .get();
     return rows
-        .map((r) => RepData(
+        .map((r) => models.RepData(
               repNumber: r.repNumber,
               timestamp: r.timestamp,
               durationFromPrevious:
