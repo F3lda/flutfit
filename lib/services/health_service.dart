@@ -94,8 +94,7 @@ class HealthService {
         start: session.startTime,
         end: session.endTime!,
         totalEnergyBurned: calories > 0 ? calories : null,
-        totalEnergyBurnedUnit:
-            calories > 0 ? HealthDataUnit.KILOCALORIE : null,
+        totalEnergyBurnedUnit: HealthDataUnit.KILOCALORIE,
       );
       debugPrint('Health: writeWorkoutData result=$success');
       return success;
