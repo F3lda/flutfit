@@ -2,8 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import 'dart:async';
+
 import '../models/exercise_type.dart';
 import '../providers/providers.dart';
+import '../services/rep_detector.dart';
+import '../services/sensor_service.dart';
 import 'workout_review_screen.dart';
 
 class WorkoutActiveScreen extends ConsumerStatefulWidget {
@@ -67,6 +71,7 @@ class _WorkoutActiveScreenState extends ConsumerState<WorkoutActiveScreen> {
           state: state,
           exerciseType: widget.exerciseType,
           onStop: () => ref.read(workoutProvider.notifier).stopWorkout(),
+          sensorService: ref.read(sensorServiceProvider),
         );
       case WorkoutPhase.finished:
         return const Center(
@@ -153,24 +158,57 @@ class _CalibratingView extends StatelessWidget {
   }
 }
 
-class _ActiveWorkoutView extends StatelessWidget {
+class _ActiveWorkoutView extends StatefulWidget {
   final WorkoutState state;
   final ExerciseType exerciseType;
   final VoidCallback onStop;
+  final SensorService sensorService;
 
   const _ActiveWorkoutView({
     required this.state,
     required this.exerciseType,
     required this.onStop,
+    required this.sensorService,
   });
 
   @override
+  State<_ActiveWorkoutView> createState() => _ActiveWorkoutViewState();
+}
+
+class _ActiveWorkoutViewState extends State<_ActiveWorkoutView> {
+  Timer? _debugTimer;
+  double _rawMag = 0;
+  double _filtMag = 0;
+  int _samples = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    // Refresh debug values periodically
+    _debugTimer = Timer.periodic(const Duration(milliseconds: 200), (_) {
+      if (mounted) {
+        setState(() {
+          _rawMag = widget.sensorService.debugRawMagnitude;
+          _filtMag = widget.sensorService.debugFilteredMagnitude;
+          _samples = widget.sensorService.debugSampleCount;
+        });
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _debugTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final repCount = state.reps.length;
-    final target = state.session?.targetReps;
+    final repCount = widget.state.reps.length;
+    final target = widget.state.session?.targetReps;
 
     return GestureDetector(
-      onDoubleTap: onStop,
+      onDoubleTap: widget.onStop,
       child: Container(
         color: Colors.black,
         width: double.infinity,
@@ -179,9 +217,9 @@ class _ActiveWorkoutView extends StatelessWidget {
           children: [
             // Exercise name
             Text(
-              exerciseType.label,
+              widget.exerciseType.label,
               style: TextStyle(
-                color: exerciseType.color.withOpacity(0.7),
+                color: widget.exerciseType.color.withOpacity(0.7),
                 fontSize: 18,
                 fontWeight: FontWeight.w600,
               ),
@@ -192,7 +230,7 @@ class _ActiveWorkoutView extends StatelessWidget {
             Text(
               '$repCount',
               style: TextStyle(
-                color: exerciseType.color,
+                color: widget.exerciseType.color,
                 fontSize: 140,
                 fontWeight: FontWeight.w900,
                 height: 1,
@@ -214,7 +252,7 @@ class _ActiveWorkoutView extends StatelessWidget {
                   child: LinearProgressIndicator(
                     value: (repCount / target).clamp(0.0, 1.0),
                     backgroundColor: Colors.grey.shade800,
-                    color: exerciseType.color,
+                    color: widget.exerciseType.color,
                     minHeight: 8,
                   ),
                 ),
@@ -224,17 +262,46 @@ class _ActiveWorkoutView extends StatelessWidget {
             const SizedBox(height: 40),
 
             // Last rep info
-            if (state.reps.isNotEmpty)
+            if (widget.state.reps.isNotEmpty)
               Text(
-                'Last: ${(state.reps.last.peakAcceleration).toStringAsFixed(1)} m/s\u00B2',
+                'Last: ${(widget.state.reps.last.peakAcceleration).toStringAsFixed(1)} m/s\u00B2',
                 style: TextStyle(color: Colors.grey.shade600, fontSize: 14),
               ),
 
-            const SizedBox(height: 60),
+            const SizedBox(height: 24),
+
+            // Debug sensor readout
+            Container(
+              padding: const EdgeInsets.all(12),
+              margin: const EdgeInsets.symmetric(horizontal: 40),
+              decoration: BoxDecoration(
+                color: Colors.grey.shade900,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Column(
+                children: [
+                  Text(
+                    'SENSOR DEBUG',
+                    style: TextStyle(color: Colors.yellow.shade700, fontSize: 10),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Samples: $_samples  Raw: ${_rawMag.toStringAsFixed(2)}  Filt: ${_filtMag.toStringAsFixed(2)}',
+                    style: const TextStyle(color: Colors.white70, fontSize: 12, fontFamily: 'monospace'),
+                  ),
+                  Text(
+                    'Threshold: ${DetectionConfig.forExercise(widget.exerciseType).threshold}',
+                    style: const TextStyle(color: Colors.white38, fontSize: 11, fontFamily: 'monospace'),
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 36),
 
             // Stop button
             FilledButton.icon(
-              onPressed: onStop,
+              onPressed: widget.onStop,
               icon: const Icon(Icons.stop, size: 24),
               label: const Text('Stop', style: TextStyle(fontSize: 16)),
               style: FilledButton.styleFrom(

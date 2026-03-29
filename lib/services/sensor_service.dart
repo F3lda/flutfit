@@ -20,27 +20,57 @@ class SensorReading {
 
 /// Provides a filtered stream of accelerometer data.
 class SensorService {
-  StreamSubscription<UserAccelerometerEvent>? _sub;
+  StreamSubscription<AccelerometerEvent>? _sub;
   final _controller = StreamController<SensorReading>.broadcast();
 
   // Low-pass filter state
   double _fx = 0, _fy = 0, _fz = 0;
-  static const double _alpha = 0.3; // smoothing factor (0 = very smooth, 1 = raw)
+  bool _filterInitialized = false;
+  static const double _alpha = 0.5; // smoothing factor (0 = very smooth, 1 = raw)
 
   /// Gravity vector captured during calibration.
   SensorReading? gravityVector;
 
+  /// Latest raw magnitude for debugging.
+  double debugRawMagnitude = 0;
+  double debugFilteredMagnitude = 0;
+  int debugSampleCount = 0;
+
   Stream<SensorReading> get stream => _controller.stream;
 
-  /// Start listening to the user accelerometer (gravity removed by platform).
+  /// Start listening to the raw accelerometer and subtract calibrated gravity.
   void start() {
-    _sub = userAccelerometerEventStream(
+    final g = gravityVector;
+    final gx = g?.x ?? 0;
+    final gy = g?.y ?? 0;
+    final gz = g?.z ?? 0;
+
+    _filterInitialized = false;
+    debugSampleCount = 0;
+
+    _sub = accelerometerEventStream(
       samplingPeriod: const Duration(milliseconds: 20), // ~50 Hz
     ).listen((event) {
-      // Low-pass filter
-      _fx = _alpha * event.x + (1 - _alpha) * _fx;
-      _fy = _alpha * event.y + (1 - _alpha) * _fy;
-      _fz = _alpha * event.z + (1 - _alpha) * _fz;
+      // Subtract gravity baseline captured during calibration
+      final rx = event.x - gx;
+      final ry = event.y - gy;
+      final rz = event.z - gz;
+
+      // Initialize filter to first sample to avoid ramp-up from zero
+      if (!_filterInitialized) {
+        _fx = rx;
+        _fy = ry;
+        _fz = rz;
+        _filterInitialized = true;
+      } else {
+        _fx = _alpha * rx + (1 - _alpha) * _fx;
+        _fy = _alpha * ry + (1 - _alpha) * _fy;
+        _fz = _alpha * rz + (1 - _alpha) * _fz;
+      }
+
+      debugRawMagnitude = sqrt(rx * rx + ry * ry + rz * rz);
+      debugFilteredMagnitude = sqrt(_fx * _fx + _fy * _fy + _fz * _fz);
+      debugSampleCount++;
 
       _controller.add(SensorReading(
         x: _fx,
