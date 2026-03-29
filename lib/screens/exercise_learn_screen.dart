@@ -16,6 +16,10 @@ class _ExerciseLearnScreenState extends State<ExerciseLearnScreen> {
   double _speed = 1.0;
   bool _looping = true;
 
+  /// Incremented every time a new playback session starts, so that previous
+  /// _loopCheck chains detect they are stale and stop.
+  int _playGeneration = 0;
+
   final _modelKey = GlobalKey<ControllableModelViewerState>();
 
   String get _animationName {
@@ -30,6 +34,7 @@ class _ExerciseLearnScreenState extends State<ExerciseLearnScreen> {
   }
 
   void _play() {
+    _playGeneration++;
     _modelKey.currentState?.play(speed: _speed);
     setState(() => _isPlaying = true);
 
@@ -39,6 +44,7 @@ class _ExerciseLearnScreenState extends State<ExerciseLearnScreen> {
   }
 
   void _pause() {
+    _playGeneration++;
     _modelKey.currentState?.pause();
     setState(() => _isPlaying = false);
   }
@@ -53,26 +59,27 @@ class _ExerciseLearnScreenState extends State<ExerciseLearnScreen> {
 
   /// Poll to restart animation when it ends (for looping).
   void _startLoopPolling() {
+    final gen = _playGeneration;
     Future.delayed(const Duration(milliseconds: 100), () {
       if (!mounted || !_isPlaying || !_looping) return;
-      // The ControllableModelViewer auto-pauses at the end.
-      // We restart by calling play again after a short delay.
-      // We use a periodic check approach.
-      _loopCheck();
+      if (_playGeneration != gen) return;
+      _loopCheck(gen);
     });
   }
 
-  void _loopCheck() async {
+  void _loopCheck(int gen) async {
     // Wait for approximately the animation duration, then replay
     final durationMs = (2000 / _speed).round();
     await Future.delayed(Duration(milliseconds: durationMs + 200));
     if (!mounted || !_isPlaying || !_looping) return;
+    if (_playGeneration != gen) return;
     _modelKey.currentState?.play(speed: _speed);
-    _loopCheck();
+    _loopCheck(gen);
   }
 
   void _selectExercise(ExerciseType exercise) {
     if (_selected == exercise) return;
+    _playGeneration++;
     setState(() {
       _selected = exercise;
       _isPlaying = false;
