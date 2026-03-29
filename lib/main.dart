@@ -14,8 +14,7 @@ void main() {
   ]);
 
   // Configure health plugin — must happen before any Health() calls.
-  // On Android, explicitly opt in to Health Connect (default is deprecated Google Fit).
-  Health().configure(useHealthConnectIfAvailable: true);
+  Health().configure();
 
   runApp(const ProviderScope(child: FlutFitApp()));
 }
