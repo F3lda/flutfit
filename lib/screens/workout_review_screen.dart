@@ -7,7 +7,7 @@ import '../models/exercise_type.dart';
 import '../models/rep_data.dart';
 import '../models/workout_session.dart';
 import '../providers/providers.dart';
-import '../widgets/exercise_animation_widget.dart';
+import '../widgets/controllable_model_viewer.dart';
 import '../widgets/rep_timeline.dart';
 import '../widgets/stats_overlay.dart';
 
@@ -22,7 +22,7 @@ class WorkoutReviewScreen extends ConsumerStatefulWidget {
 }
 
 class _WorkoutReviewScreenState extends ConsumerState<WorkoutReviewScreen> {
-  final _modelKey = GlobalKey<ExerciseAnimationWidgetState>();
+  final _modelKey = GlobalKey<ControllableModelViewerState>();
 
   bool _isPlaying = false;
   int _currentRepIndex = -1;
@@ -230,6 +230,17 @@ class _WorkoutReviewScreenState extends ConsumerState<WorkoutReviewScreen> {
           ? session.reps[_currentRepIndex]
           : null;
 
+  String get _animationName {
+    switch (session.exerciseType) {
+      case ExerciseType.squats:
+        return 'Squat';
+      case ExerciseType.pushups:
+        return 'Pushup';
+      case ExerciseType.pullups:
+        return 'Pullup';
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -322,9 +333,11 @@ class _WorkoutReviewScreenState extends ConsumerState<WorkoutReviewScreen> {
       clipBehavior: Clip.antiAlias,
       child: Stack(
         children: [
-          ExerciseAnimationWidget(
+          // Single persistent 3D model — controlled via JS, never reloaded
+          ControllableModelViewer(
             key: _modelKey,
-            exerciseType: session.exerciseType,
+            animationName: _animationName,
+            fieldOfView: '45deg',
           ),
 
           // Rep count overlay
