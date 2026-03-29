@@ -24,6 +24,23 @@ class ControllableModelViewerState extends State<ControllableModelViewer> {
 
   void _onWebViewCreated(WebViewController controller) {
     _webViewController = controller;
+    if (widget.cameraOrbit != null) {
+      // Set camera orbit via JS after WebView is ready
+      Future.delayed(const Duration(milliseconds: 500), () {
+        _applyCameraOrbit(widget.cameraOrbit!);
+      });
+    }
+  }
+
+  /// Set the camera orbit (e.g. '0deg 75deg 4m') via JavaScript.
+  Future<void> _applyCameraOrbit(String orbit) async {
+    if (_webViewController == null) return;
+    await _webViewController!.runJavaScript('''
+      (function() {
+        var mv = document.querySelector('model-viewer');
+        if (mv) { mv.setAttribute('camera-orbit', '$orbit'); }
+      })();
+    ''');
   }
 
   /// Play the current animation once (no loop).
@@ -90,7 +107,10 @@ class ControllableModelViewerState extends State<ControllableModelViewer> {
       relatedJs: '''
         // Pause animation on load so model stands still by default
         document.querySelector('model-viewer')
-          .addEventListener('load', function() { this.pause(); });
+          .addEventListener('load', function() {
+            this.pause();
+            ${widget.cameraOrbit != null ? "this.setAttribute('camera-orbit', '${widget.cameraOrbit}');" : ''}
+          });
       ''',
       onWebViewCreated: _onWebViewCreated,
     );
