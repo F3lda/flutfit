@@ -258,7 +258,7 @@ class _WorkoutReviewScreenState extends ConsumerState<WorkoutReviewScreen> {
                     onPressed: () {
                       _replayTimer?.cancel();
                       ref.read(workoutProvider.notifier).reset();
-                      Navigator.of(context).popUntil((r) => r.isFirst);
+                      Navigator.of(context).pop();
                     },
                   ),
                   const SizedBox(width: 8),
