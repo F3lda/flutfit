@@ -74,8 +74,11 @@ class HealthService {
 
     // Ensure we have permissions before writing
     if (force) {
-      final authorized = await _requestPermissions();
-      if (!authorized) return false;
+      final hasPerm = await hasPermissions();
+      if (!hasPerm) {
+        final authorized = await _requestPermissions();
+        if (!authorized) return false;
+      }
     }
 
     try {
