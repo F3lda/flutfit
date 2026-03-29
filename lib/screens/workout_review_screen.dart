@@ -68,7 +68,7 @@ class _WorkoutReviewScreenState extends ConsumerState<WorkoutReviewScreen> {
           .inMilliseconds
           .toDouble();
       final prevGap = (repMs - prevRepMs).clamp(500, _animBaseDurationMs);
-      if (prevGap < minGap) minGap = prevGap;
+      if (prevGap < minGap) minGap = prevGap.toDouble();
     }
 
     return minGap;
