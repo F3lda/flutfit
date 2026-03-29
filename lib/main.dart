@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,10 +13,9 @@ void main() {
     DeviceOrientation.portraitUp,
   ]);
 
-  // Configure Health Connect on Android before any health operations
-  if (Platform.isAndroid) {
-    Health().configure();
-  }
+  // Configure health plugin — must happen before any Health() calls.
+  // On Android, explicitly opt in to Health Connect (default is deprecated Google Fit).
+  Health().configure(useHealthConnectIfAvailable: true);
 
   runApp(const ProviderScope(child: FlutFitApp()));
 }

@@ -35,13 +35,16 @@ class HealthService {
   /// Request write permissions for workout data.
   Future<bool> _requestPermissions() async {
     try {
+      debugPrint('Health: requesting authorization for types=$_types');
       final requested = await Health().requestAuthorization(
         _types,
         permissions: [HealthDataAccess.WRITE],
       );
+      debugPrint('Health: authorization result=$requested');
       return requested;
-    } catch (e) {
+    } catch (e, st) {
       debugPrint('Health permission request failed: $e');
+      debugPrint('$st');
       return false;
     }
   }
