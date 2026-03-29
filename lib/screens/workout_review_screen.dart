@@ -42,26 +42,36 @@ class _WorkoutReviewScreenState extends ConsumerState<WorkoutReviewScreen> {
   static const _animBaseDurationMs = 2000.0; // GLB animation length at 1x
 
   /// Compute the actual animation duration for a rep in real-time ms.
-  /// If the next rep is closer than the base duration, shrink to fill
-  /// the gap so animations tile seamlessly without overlap.
+  /// Uses the smallest gap (to next or from previous rep) so the last
+  /// rep in a close cluster matches the rhythm of the others.
   double _repAnimDurationMs(int repIndex) {
     final repMs = session.reps[repIndex].timestamp
         .difference(session.startTime)
         .inMilliseconds
         .toDouble();
 
-    // Check gap to next rep
+    double minGap = _animBaseDurationMs;
+
+    // Gap to next rep
     if (repIndex < session.reps.length - 1) {
       final nextRepMs = session.reps[repIndex + 1].timestamp
           .difference(session.startTime)
           .inMilliseconds
           .toDouble();
-      final gap = nextRepMs - repMs;
-      if (gap < _animBaseDurationMs) {
-        return gap.clamp(500, _animBaseDurationMs); // min 0.5s
-      }
+      minGap = (nextRepMs - repMs).clamp(500, minGap);
     }
-    return _animBaseDurationMs;
+
+    // Gap from previous rep
+    if (repIndex > 0) {
+      final prevRepMs = session.reps[repIndex - 1].timestamp
+          .difference(session.startTime)
+          .inMilliseconds
+          .toDouble();
+      final prevGap = (repMs - prevRepMs).clamp(500, _animBaseDurationMs);
+      if (prevGap < minGap) minGap = prevGap;
+    }
+
+    return minGap;
   }
 
   /// Find which rep's animation window we're inside.
