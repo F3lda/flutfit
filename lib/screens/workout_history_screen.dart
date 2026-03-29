@@ -47,8 +47,9 @@ class WorkoutHistoryScreen extends ConsumerWidget {
             );
           }
 
+          final bottomPadding = MediaQuery.of(context).padding.bottom;
           return ListView.builder(
-            padding: const EdgeInsets.all(16),
+            padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + bottomPadding),
             itemCount: sessions.length,
             itemBuilder: (context, index) {
               final session = sessions[index];

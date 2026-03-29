@@ -100,7 +100,9 @@ class _ExerciseLearnScreenState extends State<ExerciseLearnScreen> {
         title: const Text('Learn Exercises'),
         elevation: 0,
       ),
-      body: Column(
+      body: SafeArea(
+        top: false, // AppBar handles top
+        child: Column(
         children: [
           // Exercise selector tabs
           _buildExerciseTabs(),
@@ -114,8 +116,9 @@ class _ExerciseLearnScreenState extends State<ExerciseLearnScreen> {
           // Playback controls
           _buildControls(),
 
-          const SizedBox(height: 16),
+          const SizedBox(height: 8),
         ],
+      ),
       ),
     );
   }
