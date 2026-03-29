@@ -40,6 +40,8 @@ class _ExerciseLearnScreenState extends State<ExerciseLearnScreen> {
 
     if (_looping) {
       _startLoopPolling();
+    } else {
+      _waitForAnimationEnd();
     }
   }
 
@@ -55,6 +57,17 @@ class _ExerciseLearnScreenState extends State<ExerciseLearnScreen> {
     } else {
       _play();
     }
+  }
+
+  /// When looping is off, wait for the animation to finish and reset the
+  /// play button back to the play icon.
+  void _waitForAnimationEnd() {
+    final gen = _playGeneration;
+    final durationMs = (2000 / _speed).round();
+    Future.delayed(Duration(milliseconds: durationMs + 200), () {
+      if (!mounted || _playGeneration != gen) return;
+      setState(() => _isPlaying = false);
+    });
   }
 
   /// Poll to restart animation when it ends (for looping).
