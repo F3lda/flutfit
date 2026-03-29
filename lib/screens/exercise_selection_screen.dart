@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/exercise_type.dart';
 import '../providers/providers.dart';
@@ -18,9 +19,37 @@ class ExerciseSelectionScreen extends ConsumerStatefulWidget {
 
 class _ExerciseSelectionScreenState
     extends ConsumerState<ExerciseSelectionScreen> {
+  static const _targetRepsKey = 'target_reps';
+
   ExerciseType? _selected;
   int? _targetReps;
   final _targetController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _loadTargetReps();
+  }
+
+  Future<void> _loadTargetReps() async {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getInt(_targetRepsKey);
+    if (saved != null && mounted) {
+      setState(() {
+        _targetReps = saved;
+        _targetController.text = saved.toString();
+      });
+    }
+  }
+
+  Future<void> _saveTargetReps(int? value) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (value != null) {
+      await prefs.setInt(_targetRepsKey, value);
+    } else {
+      await prefs.remove(_targetRepsKey);
+    }
+  }
 
   @override
   void dispose() {
@@ -126,9 +155,9 @@ class _ExerciseSelectionScreenState
                                   ),
                                 ),
                                 onChanged: (v) {
-                                  setState(() {
-                                    _targetReps = int.tryParse(v);
-                                  });
+                                  final parsed = int.tryParse(v);
+                                  setState(() => _targetReps = parsed);
+                                  _saveTargetReps(parsed);
                                 },
                               ),
                             ),
