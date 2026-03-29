@@ -7,6 +7,7 @@ import '../models/exercise_type.dart';
 import '../models/rep_data.dart';
 import '../models/workout_session.dart';
 import '../services/audio_feedback_service.dart';
+import '../services/health_service.dart';
 import '../services/rep_detector.dart';
 import '../services/sensor_service.dart';
 import '../services/workout_logger.dart';
@@ -33,6 +34,10 @@ final audioFeedbackProvider = Provider<AudioFeedbackService>((ref) {
   final service = AudioFeedbackService();
   ref.onDispose(() => service.dispose());
   return service;
+});
+
+final healthServiceProvider = Provider<HealthService>((ref) {
+  return HealthService();
 });
 
 // ── Workout state ───────────────────────────────────────────────────────────
@@ -70,6 +75,7 @@ class WorkoutNotifier extends StateNotifier<WorkoutState> {
   final SensorService _sensor;
   final AudioFeedbackService _audio;
   final WorkoutLogger _logger;
+  final HealthService _health;
   RepDetector? _detector;
   StreamSubscription<RepData>? _repSub;
   Timer? _countdownTimer;
@@ -78,9 +84,11 @@ class WorkoutNotifier extends StateNotifier<WorkoutState> {
     required SensorService sensor,
     required AudioFeedbackService audio,
     required WorkoutLogger logger,
+    required HealthService health,
   })  : _sensor = sensor,
         _audio = audio,
         _logger = logger,
+        _health = health,
         super(const WorkoutState());
 
   /// Start a workout with countdown → calibration → active tracking.
@@ -165,6 +173,9 @@ class WorkoutNotifier extends StateNotifier<WorkoutState> {
       session.finish();
       await _logger.endSession(session.id, session.endTime!);
       await _audio.announceFinish(session.totalReps);
+
+      // Sync to Apple Health / Google Health Connect (fire-and-forget)
+      _health.syncWorkout(session);
     }
 
     state = state.copyWith(phase: WorkoutPhase.finished);
@@ -190,6 +201,7 @@ final workoutProvider =
     sensor: ref.watch(sensorServiceProvider),
     audio: ref.watch(audioFeedbackProvider),
     logger: ref.watch(workoutLoggerProvider),
+    health: ref.watch(healthServiceProvider),
   );
 });
 

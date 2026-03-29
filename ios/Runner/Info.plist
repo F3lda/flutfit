@@ -45,5 +45,9 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>NSHealthShareUsageDescription</key>
+	<string>FlutFit reads your health data to display workout history.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>FlutFit saves your workout data to Apple Health so you can track your fitness progress across apps.</string>
 </dict>
 </plist>

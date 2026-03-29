@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <array name="health_permissions">
+        <item>androidx.health.connect.controller.permission.ExerciseSession.READ</item>
+        <item>androidx.health.connect.controller.permission.ExerciseSession.WRITE</item>
+        <item>androidx.health.connect.controller.permission.TotalCaloriesBurned.READ</item>
+        <item>androidx.health.connect.controller.permission.TotalCaloriesBurned.WRITE</item>
+    </array>
+</resources>

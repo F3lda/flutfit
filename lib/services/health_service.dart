@@ -1,0 +1,108 @@
+import 'dart:io';
+
+import 'package:health/health.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../models/exercise_type.dart';
+import '../models/workout_session.dart';
+
+/// Syncs completed workouts to Apple Health (iOS) and Google Health Connect (Android).
+class HealthService {
+  static const _enabledKey = 'health_sync_enabled';
+
+  /// Whether the user has opted in to health sync.
+  Future<bool> get isEnabled async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_enabledKey) ?? false;
+  }
+
+  /// Toggle health sync on/off. When enabling, requests permissions.
+  /// Returns true if sync was successfully enabled.
+  Future<bool> setEnabled(bool enabled) async {
+    if (enabled) {
+      final authorized = await _requestPermissions();
+      if (!authorized) return false;
+    }
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_enabledKey, enabled);
+    return true;
+  }
+
+  /// Health data types we write.
+  List<HealthDataType> get _types => [
+        HealthDataType.WORKOUT,
+      ];
+
+  /// Request write permissions for workout data.
+  Future<bool> _requestPermissions() async {
+    final health = Health();
+
+    // Configure Health Connect on Android
+    if (Platform.isAndroid) {
+      Health().configure();
+    }
+
+    final requested = await health.requestAuthorization(
+      _types,
+      permissions: [HealthDataAccess.WRITE],
+    );
+    return requested;
+  }
+
+  /// Check if we currently have permissions.
+  Future<bool> hasPermissions() async {
+    final health = Health();
+    final result = await health.hasPermissions(
+      _types,
+      permissions: [HealthDataAccess.WRITE],
+    );
+    return result ?? false;
+  }
+
+  /// Sync a completed workout session to the health platform.
+  Future<bool> syncWorkout(WorkoutSession session) async {
+    if (!session.isComplete) return false;
+
+    final enabled = await isEnabled;
+    if (!enabled) return false;
+
+    try {
+      final health = Health();
+      final success = await health.writeWorkoutData(
+        activityType: _toHealthWorkoutType(session.exerciseType),
+        start: session.startTime,
+        end: session.endTime!,
+        totalEnergyBurned: _estimateCalories(session),
+        totalEnergyBurnedUnit: HealthDataUnit.KILOCALORIE,
+      );
+      return success;
+    } catch (e) {
+      // Silently fail — don't disrupt the user's workout flow
+      return false;
+    }
+  }
+
+  /// Map exercise types to Health workout activity types.
+  HealthWorkoutActivityType _toHealthWorkoutType(ExerciseType type) {
+    switch (type) {
+      case ExerciseType.squats:
+        return HealthWorkoutActivityType.FUNCTIONAL_STRENGTH_TRAINING;
+      case ExerciseType.pushups:
+        return HealthWorkoutActivityType.FUNCTIONAL_STRENGTH_TRAINING;
+      case ExerciseType.pullups:
+        return HealthWorkoutActivityType.FUNCTIONAL_STRENGTH_TRAINING;
+    }
+  }
+
+  /// Rough calorie estimate based on exercise type and rep count.
+  /// Uses average MET values for bodyweight exercises.
+  int _estimateCalories(WorkoutSession session) {
+    const caloriesPerRep = {
+      ExerciseType.squats: 0.32,
+      ExerciseType.pushups: 0.36,
+      ExerciseType.pullups: 0.50,
+    };
+    final perRep = caloriesPerRep[session.exerciseType] ?? 0.35;
+    return (session.totalReps * perRep).round();
+  }
+}
