@@ -2,6 +2,8 @@
 
 A Flutter fitness app that counts exercise repetitions using the phone's IMU sensors while the phone is in the user's pocket. Audio feedback is delivered through headphones in real-time. After the workout, a 3D post-workout review shows an animated figure replaying the exercise with stats and timeline.
 
+[![YouTube Demo](https://img.shields.io/badge/YouTube-Demo-red?logo=youtube)](https://www.youtube.com/shorts/1wFL69tdhK4)
+
 ## Features
 
 - **Exercise Selection** — Choose between Squats (Dřepy), Push-ups (Kliky), or Pull-ups (Shyby)
