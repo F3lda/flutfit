@@ -60,11 +60,20 @@ class HealthService {
   }
 
   /// Sync a completed workout session to the health platform.
-  Future<bool> syncWorkout(WorkoutSession session) async {
+  /// When [force] is true, skips the enabled check (for manual sync).
+  Future<bool> syncWorkout(WorkoutSession session, {bool force = false}) async {
     if (!session.isComplete) return false;
 
-    final enabled = await isEnabled;
-    if (!enabled) return false;
+    if (!force) {
+      final enabled = await isEnabled;
+      if (!enabled) return false;
+    }
+
+    // Ensure we have permissions before writing
+    if (force) {
+      final authorized = await _requestPermissions();
+      if (!authorized) return false;
+    }
 
     try {
       final health = Health();

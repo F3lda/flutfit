@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -30,6 +31,8 @@ class _WorkoutReviewScreenState extends ConsumerState<WorkoutReviewScreen> {
   Timer? _replayTimer;
   double _playbackSpeed = 1.0;
   int _animatingRepIndex = -1; // which rep is currently being animated
+  bool _healthSyncing = false;
+  bool _healthSynced = false;
 
   WorkoutSession get session => widget.session;
 
@@ -230,6 +233,27 @@ class _WorkoutReviewScreenState extends ConsumerState<WorkoutReviewScreen> {
           ? session.reps[_currentRepIndex]
           : null;
 
+  Future<void> _syncToHealth() async {
+    setState(() => _healthSyncing = true);
+    final health = ref.read(healthServiceProvider);
+    final success = await health.syncWorkout(session, force: true);
+    if (mounted) {
+      setState(() {
+        _healthSyncing = false;
+        _healthSynced = success;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            success
+                ? 'Workout synced to ${Platform.isIOS ? "Apple Health" : "Health Connect"}'
+                : 'Sync failed. Check health permissions.',
+          ),
+        ),
+      );
+    }
+  }
+
   String get _animationName {
     switch (session.exerciseType) {
       case ExerciseType.squats:
@@ -270,6 +294,32 @@ class _WorkoutReviewScreenState extends ConsumerState<WorkoutReviewScreen> {
                         ),
                   ),
                   const Spacer(),
+                  // Manual health sync button
+                  if (session.isComplete)
+                    IconButton(
+                      icon: _healthSyncing
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white70,
+                              ),
+                            )
+                          : Icon(
+                              _healthSynced
+                                  ? Icons.check_circle
+                                  : Icons.monitor_heart_outlined,
+                              color: _healthSynced
+                                  ? Colors.greenAccent
+                                  : Colors.white70,
+                            ),
+                      tooltip: Platform.isIOS
+                          ? 'Sync to Apple Health'
+                          : 'Sync to Health Connect',
+                      onPressed:
+                          _healthSyncing || _healthSynced ? null : _syncToHealth,
+                    ),
                   Container(
                     padding:
                         const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
