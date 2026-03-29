@@ -7,9 +7,14 @@ import 'package:webview_flutter/webview_flutter.dart';
 class ControllableModelViewer extends StatefulWidget {
   final String? animationName;
 
+  /// Field of view in degrees (default model-viewer is 30deg).
+  /// Use a larger value to zoom out.
+  final String? fieldOfView;
+
   const ControllableModelViewer({
     super.key,
     this.animationName,
+    this.fieldOfView,
   });
 
   @override
@@ -74,6 +79,21 @@ class ControllableModelViewerState extends State<ControllableModelViewer> {
     ''');
   }
 
+  String get _relatedJs {
+    final fov = widget.fieldOfView;
+    return '''
+      (function() {
+        var mv = document.querySelector('model-viewer');
+        if (!mv) return;
+        // Pause animation on load so model stands still by default
+        mv.addEventListener('load', function() { this.pause(); });
+        ${fov != null ? "mv.setAttribute('field-of-view', '$fov');" : ''}
+        ${fov != null ? "mv.setAttribute('min-field-of-view', '$fov');" : ''}
+        ${fov != null ? "mv.setAttribute('max-field-of-view', '$fov');" : ''}
+      })();
+    ''';
+  }
+
   @override
   Widget build(BuildContext context) {
     return ModelViewer(
@@ -84,11 +104,7 @@ class ControllableModelViewerState extends State<ControllableModelViewer> {
       autoRotate: true,
       cameraControls: true,
       backgroundColor: const Color(0xFF16213E),
-      relatedJs: '''
-        // Pause animation on load so model stands still by default
-        document.querySelector('model-viewer')
-          .addEventListener('load', function() { this.pause(); });
-      ''',
+      relatedJs: _relatedJs,
       onWebViewCreated: _onWebViewCreated,
     );
   }

@@ -337,6 +337,7 @@ class _WorkoutReviewScreenState extends ConsumerState<WorkoutReviewScreen> {
           ControllableModelViewer(
             key: _modelKey,
             animationName: _animationName,
+            fieldOfView: '45deg',
           ),
 
           // Rep count overlay
