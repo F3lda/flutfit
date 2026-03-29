@@ -14,6 +14,7 @@ A Flutter fitness app that counts exercise repetitions using the phone's IMU sen
 - **Fatigue Analysis** — Tempo graph showing rep duration over time to visualize performance decline
 - **Workout History** — Browse past workouts and replay any session with full 3D review
 - **Local Persistence** — All workout data stored locally with Drift (SQLite); user preferences via SharedPreferences
+- **Health Integration** — Sync workouts to Apple Health (iOS) and Google Health Connect (Android); auto-sync toggle and manual sync button on the review screen
 - **Offline** — Fully offline, no network required
 
 ## Tech Stack
@@ -27,6 +28,7 @@ A Flutter fitness app that counts exercise repetitions using the phone's IMU sen
 | Local DB           | Drift (SQLite)                |
 | Preferences        | `shared_preferences`          |
 | 3D rendering       | `model_viewer_plus`           |
+| Health integration | `health` (HealthKit / Health Connect) |
 | Screen wakelock    | `wakelock_plus`               |
 
 ## Getting Started
@@ -50,6 +52,7 @@ lib/
 │   ├── sensor_service.dart    # Accelerometer stream with gravity calibration
 │   ├── rep_detector.dart      # Peak detection algorithm for rep counting
 │   ├── audio_feedback_service.dart  # TTS announcements & milestones
+│   ├── health_service.dart    # Apple Health / Google Health Connect sync
 │   └── workout_logger.dart    # Database persistence wrapper
 ├── providers/
 │   └── providers.dart         # Riverpod state management (WorkoutNotifier)
@@ -77,6 +80,7 @@ lib/
 4. **Active workout** — phone goes in pocket; reps are counted via accelerometer and announced via TTS
 5. **Auto-stop** when target reached (or manual stop)
 6. **3D Review** — animated humanoid replays each rep at actual tempo, with timeline scrubbing and stats
+7. **Health sync** — optionally sync the workout to Apple Health / Google Health Connect (auto or manual)
 
 ## Rep Detection
 
@@ -93,6 +97,24 @@ The sensor service applies a low-pass filter (alpha = 0.5) and subtracts the cal
 ## 3D Model
 
 The app uses a GLB humanoid model (`assets/models/humanoid.glb`) with embedded exercise animations (Squat, Pushup, Pullup). The 3D model is based on the [3D Human Model](https://github.com/hmthanh/3d-human-model/) project by Thanh Hoang-Minh.
+
+## Health Integration
+
+FlutFit can sync completed workouts to **Apple Health** (iOS) and **Google Health Connect** (Android) as strength-training sessions with estimated calorie burn.
+
+- **Auto-sync** — Enable the toggle on the main screen; every completed workout is synced automatically
+- **Manual sync** — Tap the heart icon in the workout review header to sync a single session on demand
+
+### Platform Setup
+
+**Android:**
+- Requires Health Connect app installed on the device
+- `minSdk` is set to 26
+- `MainActivity` extends `FlutterFragmentActivity` (required for Health Connect's permission dialog)
+
+**iOS:**
+- HealthKit entitlement and usage descriptions are pre-configured
+- Permission prompt appears on first sync
 
 ## Notes
 
