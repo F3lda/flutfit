@@ -1,5 +1,4 @@
-import 'dart:io';
-
+import 'package:flutter/foundation.dart';
 import 'package:health/health.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -35,28 +34,29 @@ class HealthService {
 
   /// Request write permissions for workout data.
   Future<bool> _requestPermissions() async {
-    final health = Health();
-
-    // Configure Health Connect on Android
-    if (Platform.isAndroid) {
-      Health().configure();
+    try {
+      final requested = await Health().requestAuthorization(
+        _types,
+        permissions: [HealthDataAccess.WRITE],
+      );
+      return requested;
+    } catch (e) {
+      debugPrint('Health permission request failed: $e');
+      return false;
     }
-
-    final requested = await health.requestAuthorization(
-      _types,
-      permissions: [HealthDataAccess.WRITE],
-    );
-    return requested;
   }
 
   /// Check if we currently have permissions.
   Future<bool> hasPermissions() async {
-    final health = Health();
-    final result = await health.hasPermissions(
-      _types,
-      permissions: [HealthDataAccess.WRITE],
-    );
-    return result ?? false;
+    try {
+      final result = await Health().hasPermissions(
+        _types,
+        permissions: [HealthDataAccess.WRITE],
+      );
+      return result ?? false;
+    } catch (e) {
+      return false;
+    }
   }
 
   /// Sync a completed workout session to the health platform.
@@ -76,8 +76,7 @@ class HealthService {
     }
 
     try {
-      final health = Health();
-      final success = await health.writeWorkoutData(
+      final success = await Health().writeWorkoutData(
         activityType: _toHealthWorkoutType(session.exerciseType),
         start: session.startTime,
         end: session.endTime!,
@@ -86,7 +85,7 @@ class HealthService {
       );
       return success;
     } catch (e) {
-      // Silently fail — don't disrupt the user's workout flow
+      debugPrint('Health sync failed: $e');
       return false;
     }
   }

@@ -1,6 +1,9 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:health/health.dart';
 
 import 'screens/exercise_selection_screen.dart';
 
@@ -11,6 +14,11 @@ void main() {
   SystemChrome.setPreferredOrientations([
     DeviceOrientation.portraitUp,
   ]);
+
+  // Configure Health Connect on Android before any health operations
+  if (Platform.isAndroid) {
+    Health().configure();
+  }
 
   runApp(const ProviderScope(child: FlutFitApp()));
 }
