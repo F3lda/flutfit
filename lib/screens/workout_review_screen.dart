@@ -39,26 +39,54 @@ class _WorkoutReviewScreenState extends ConsumerState<WorkoutReviewScreen> {
     super.dispose();
   }
 
+  static const _animBaseDurationMs = 2000.0; // GLB animation length at 1x
+
+  /// Compute the actual animation duration for a rep in real-time ms.
+  /// If the next rep is closer than the base duration, shrink to fill
+  /// the gap so animations tile seamlessly without overlap.
+  double _repAnimDurationMs(int repIndex) {
+    final repMs = session.reps[repIndex].timestamp
+        .difference(session.startTime)
+        .inMilliseconds
+        .toDouble();
+
+    // Check gap to next rep
+    if (repIndex < session.reps.length - 1) {
+      final nextRepMs = session.reps[repIndex + 1].timestamp
+          .difference(session.startTime)
+          .inMilliseconds
+          .toDouble();
+      final gap = nextRepMs - repMs;
+      if (gap < _animBaseDurationMs) {
+        return gap.clamp(500, _animBaseDurationMs); // min 0.5s
+      }
+    }
+    return _animBaseDurationMs;
+  }
+
   /// Find which rep's animation window we're inside.
-  /// Returns the rep index, or -1 if between reps.
-  /// Window: 0.3s before rep → 2s after rep (one full animation cycle).
-  /// When windows overlap, picks the closest rep by timestamp.
+  /// The animation is centered on the rep timestamp:
+  ///   start = repTime - duration/2
+  ///   end   = repTime + duration/2
+  /// When windows overlap, picks the closest rep.
   int _nearRepIndex(double progressVal) {
     if (session.reps.isEmpty) return -1;
     final totalMs = session.totalDuration.inMilliseconds;
     if (totalMs <= 0) return -1;
     final currentMs = progressVal * totalMs;
 
-    const beforeMs = 300; // small lead-in
-    const afterMs = 2000; // animation is 2s per rep cycle
-
     int bestIdx = -1;
     double bestDist = double.infinity;
 
     for (int i = 0; i < session.reps.length; i++) {
-      final repMs =
-          session.reps[i].timestamp.difference(session.startTime).inMilliseconds;
-      if (currentMs >= repMs - beforeMs && currentMs <= repMs + afterMs) {
+      final repMs = session.reps[i].timestamp
+          .difference(session.startTime)
+          .inMilliseconds
+          .toDouble();
+      final dur = _repAnimDurationMs(i);
+      final halfDur = dur / 2;
+
+      if (currentMs >= repMs - halfDur && currentMs <= repMs + halfDur) {
         final dist = (currentMs - repMs).abs();
         if (dist < bestDist) {
           bestDist = dist;
@@ -87,14 +115,11 @@ class _WorkoutReviewScreenState extends ConsumerState<WorkoutReviewScreen> {
     return repIdx;
   }
 
-  /// Compute animation speed for a rep: scale the 2s animation to match
-  /// the actual rep duration. Clamped to 0.5x–3x to keep it natural.
+  /// Animation speed: scale 2s base animation to fit the rep's actual
+  /// animation duration. Clamped to 0.5x–4x.
   double _animSpeedForRep(int repIndex) {
-    const animDurationMs = 2000.0; // GLB animation is 2 seconds
-    final rep = session.reps[repIndex];
-    final repDurationMs = rep.durationFromPrevious.inMilliseconds.toDouble();
-    if (repDurationMs <= 0) return 1.0; // first rep has no duration
-    return (animDurationMs / repDurationMs).clamp(0.5, 3.0);
+    final dur = _repAnimDurationMs(repIndex);
+    return (_animBaseDurationMs / dur).clamp(0.5, 4.0);
   }
 
   void _syncModelAnimation(int newAnimRepIndex) {
