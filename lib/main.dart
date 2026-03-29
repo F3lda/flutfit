@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:health/health.dart';
 
 import 'screens/exercise_selection_screen.dart';
 
@@ -11,6 +12,9 @@ void main() {
   SystemChrome.setPreferredOrientations([
     DeviceOrientation.portraitUp,
   ]);
+
+  // Configure health plugin — must happen before any Health() calls.
+  Health().configure();
 
   runApp(const ProviderScope(child: FlutFitApp()));
 }

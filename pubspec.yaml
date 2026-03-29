@@ -26,6 +26,8 @@ dependencies:
   model_viewer_plus: ^1.8.1
   # Preferences
   shared_preferences: ^2.3.4
+  # Health integrations
+  health: ^11.0.0
   # Utilities
   uuid: ^4.5.1
   intl: ^0.19.0

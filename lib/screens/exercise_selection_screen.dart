@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -23,12 +25,34 @@ class _ExerciseSelectionScreenState
 
   ExerciseType? _selected;
   int? _targetReps;
+  bool _healthSyncEnabled = false;
   final _targetController = TextEditingController();
 
   @override
   void initState() {
     super.initState();
     _loadTargetReps();
+    _loadHealthSyncState();
+  }
+
+  Future<void> _loadHealthSyncState() async {
+    final enabled = await ref.read(healthServiceProvider).isEnabled;
+    if (mounted) setState(() => _healthSyncEnabled = enabled);
+  }
+
+  Future<void> _toggleHealthSync(bool value) async {
+    final health = ref.read(healthServiceProvider);
+    final success = await health.setEnabled(value);
+    if (mounted) {
+      setState(() => _healthSyncEnabled = success && value);
+      if (!success && value) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Health permissions were not granted.'),
+          ),
+        );
+      }
+    }
   }
 
   Future<void> _loadTargetReps() async {
@@ -163,6 +187,33 @@ class _ExerciseSelectionScreenState
                             ),
                           ],
                         ),
+                      ),
+                    ),
+                  ),
+
+                  // Health sync toggle
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Card(
+                      child: SwitchListTile(
+                        secondary: Icon(
+                          Platform.isIOS
+                              ? Icons.favorite
+                              : Icons.monitor_heart,
+                          color: _healthSyncEnabled
+                              ? Colors.redAccent
+                              : Colors.grey.shade600,
+                        ),
+                        title: Text(
+                          Platform.isIOS
+                              ? 'Sync to Apple Health'
+                              : 'Sync to Health Connect',
+                        ),
+                        subtitle: const Text(
+                          'Save workouts to your health app',
+                        ),
+                        value: _healthSyncEnabled,
+                        onChanged: _toggleHealthSync,
                       ),
                     ),
                   ),
