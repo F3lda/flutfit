@@ -107,14 +107,15 @@ class HealthService {
   }
 
   /// Map exercise types to Health workout activity types.
+  /// Uses STRENGTH_TRAINING which is supported on both iOS and Android.
   HealthWorkoutActivityType _toHealthWorkoutType(ExerciseType type) {
     switch (type) {
       case ExerciseType.squats:
-        return HealthWorkoutActivityType.FUNCTIONAL_STRENGTH_TRAINING;
+        return HealthWorkoutActivityType.STRENGTH_TRAINING;
       case ExerciseType.pushups:
-        return HealthWorkoutActivityType.FUNCTIONAL_STRENGTH_TRAINING;
+        return HealthWorkoutActivityType.STRENGTH_TRAINING;
       case ExerciseType.pullups:
-        return HealthWorkoutActivityType.FUNCTIONAL_STRENGTH_TRAINING;
+        return HealthWorkoutActivityType.STRENGTH_TRAINING;
     }
   }
 
