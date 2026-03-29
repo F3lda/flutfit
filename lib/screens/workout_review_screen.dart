@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -236,6 +237,8 @@ class _WorkoutReviewScreenState extends ConsumerState<WorkoutReviewScreen> {
   Future<void> _syncToHealth() async {
     setState(() => _healthSyncing = true);
     final health = ref.read(healthServiceProvider);
+    debugPrint('Health: manual sync — session.isComplete=${session.isComplete}, '
+        'endTime=${session.endTime}');
     final success = await health.syncWorkout(session, force: true);
     if (mounted) {
       setState(() {
@@ -247,7 +250,7 @@ class _WorkoutReviewScreenState extends ConsumerState<WorkoutReviewScreen> {
           content: Text(
             success
                 ? 'Workout synced to ${Platform.isIOS ? "Apple Health" : "Health Connect"}'
-                : 'Sync failed. Check health permissions.',
+                : 'Sync failed. Check debug console for details.',
           ),
         ),
       );

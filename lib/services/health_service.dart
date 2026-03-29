@@ -56,8 +56,10 @@ class HealthService {
         _types,
         permissions: [HealthDataAccess.WRITE],
       );
+      debugPrint('Health: hasPermissions result=$result');
       return result ?? false;
     } catch (e) {
+      debugPrint('Health: hasPermissions error=$e');
       return false;
     }
   }
@@ -82,16 +84,24 @@ class HealthService {
     }
 
     try {
+      final activityType = _toHealthWorkoutType(session.exerciseType);
+      final calories = _estimateCalories(session);
+      debugPrint('Health: writing workout — type=$activityType, '
+          'start=${session.startTime}, end=${session.endTime}, '
+          'calories=$calories, reps=${session.totalReps}');
       final success = await Health().writeWorkoutData(
-        activityType: _toHealthWorkoutType(session.exerciseType),
+        activityType: activityType,
         start: session.startTime,
         end: session.endTime!,
-        totalEnergyBurned: _estimateCalories(session),
-        totalEnergyBurnedUnit: HealthDataUnit.KILOCALORIE,
+        totalEnergyBurned: calories > 0 ? calories : null,
+        totalEnergyBurnedUnit:
+            calories > 0 ? HealthDataUnit.KILOCALORIE : null,
       );
+      debugPrint('Health: writeWorkoutData result=$success');
       return success;
-    } catch (e) {
+    } catch (e, st) {
       debugPrint('Health sync failed: $e');
+      debugPrint('$st');
       return false;
     }
   }
