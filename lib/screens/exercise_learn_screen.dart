@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/exercise_type.dart';
-import '../widgets/controllable_model_viewer.dart';
+import '../widgets/exercise_animation_widget.dart';
 
 class ExerciseLearnScreen extends StatefulWidget {
   const ExerciseLearnScreen({super.key});
@@ -16,18 +16,7 @@ class _ExerciseLearnScreenState extends State<ExerciseLearnScreen> {
   double _speed = 1.0;
   bool _looping = true;
 
-  final _modelKey = GlobalKey<ControllableModelViewerState>();
-
-  String get _animationName {
-    switch (_selected) {
-      case ExerciseType.squats:
-        return 'Squat';
-      case ExerciseType.pushups:
-        return 'Pushup';
-      case ExerciseType.pullups:
-        return 'Pullup';
-    }
-  }
+  final _modelKey = GlobalKey<ExerciseAnimationWidgetState>();
 
   void _play() {
     _modelKey.currentState?.play(speed: _speed);
@@ -55,7 +44,7 @@ class _ExerciseLearnScreenState extends State<ExerciseLearnScreen> {
   void _startLoopPolling() {
     Future.delayed(const Duration(milliseconds: 100), () {
       if (!mounted || !_isPlaying || !_looping) return;
-      // The ControllableModelViewer auto-pauses at the end.
+      // The ExerciseAnimationWidget auto-stops at the end.
       // We restart by calling play again after a short delay.
       // We use a periodic check approach.
       _loopCheck();
@@ -187,10 +176,9 @@ class _ExerciseLearnScreenState extends State<ExerciseLearnScreen> {
       clipBehavior: Clip.antiAlias,
       child: Stack(
         children: [
-          ControllableModelViewer(
+          ExerciseAnimationWidget(
             key: _modelKey,
-            animationName: _animationName,
-            fieldOfView: '45deg',
+            exerciseType: _selected,
           ),
           // Exercise label overlay
           Positioned(
