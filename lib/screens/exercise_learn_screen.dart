@@ -286,7 +286,12 @@ class _ExerciseLearnScreenState extends State<ExerciseLearnScreen> {
               color: _looping ? _selected.color : Colors.grey.shade500,
             ),
             iconSize: 28,
-            onPressed: () => setState(() => _looping = !_looping),
+            onPressed: () {
+              setState(() => _looping = !_looping);
+              if (!_looping && _isPlaying) {
+                _waitForAnimationEnd();
+              }
+            },
             tooltip: _looping ? 'Loop on' : 'Loop off',
           ),
 
