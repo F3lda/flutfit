@@ -1,0 +1,35 @@
+allprojects {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+rootProject.buildDir = "../build"
+subprojects {
+    project.buildDir = "${rootProject.buildDir}/${project.name}"
+}
+subprojects {
+    project.evaluationDependsOn(":app")
+}
+// Provide the flutter extension to plugin subprojects so they can
+// resolve flutter.compileSdkVersion etc. during evaluation.
+subprojects { sub ->
+    if (sub.name == "app") return
+    def appFlutter = project(":app").extensions.findByName("flutter")
+    if (appFlutter && !sub.extensions.findByName("flutter")) {
+        def compileSdk = [appFlutter.compileSdkVersion, 36].max()
+        sub.ext.set("flutter", [
+            compileSdkVersion: compileSdk,
+            minSdkVersion:     appFlutter.minSdkVersion,
+            targetSdkVersion:  appFlutter.targetSdkVersion,
+            ndkVersion:        appFlutter.ndkVersion,
+            versionCode:       appFlutter.versionCode,
+            versionName:       appFlutter.versionName,
+        ])
+    }
+}
+
+tasks.register("clean", Delete) {
+    delete rootProject.buildDir
+}
