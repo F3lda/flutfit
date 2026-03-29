@@ -190,6 +190,7 @@ class _ExerciseLearnScreenState extends State<ExerciseLearnScreen> {
           ControllableModelViewer(
             key: _modelKey,
             animationName: _animationName,
+            cameraOrbit: '0deg 75deg 4m',
           ),
           // Exercise label overlay
           Positioned(

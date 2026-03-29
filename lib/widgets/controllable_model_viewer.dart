@@ -6,10 +6,12 @@ import 'package:webview_flutter/webview_flutter.dart';
 /// via the underlying WebViewController. No WebView reloads needed.
 class ControllableModelViewer extends StatefulWidget {
   final String? animationName;
+  final String? cameraOrbit;
 
   const ControllableModelViewer({
     super.key,
     this.animationName,
+    this.cameraOrbit,
   });
 
   @override
@@ -83,6 +85,7 @@ class ControllableModelViewerState extends State<ControllableModelViewer> {
       autoPlay: false,
       autoRotate: true,
       cameraControls: true,
+      cameraOrbit: widget.cameraOrbit,
       backgroundColor: const Color(0xFF16213E),
       relatedJs: '''
         // Pause animation on load so model stands still by default
