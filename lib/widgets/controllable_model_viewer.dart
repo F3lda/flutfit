@@ -6,12 +6,15 @@ import 'package:webview_flutter/webview_flutter.dart';
 /// via the underlying WebViewController. No WebView reloads needed.
 class ControllableModelViewer extends StatefulWidget {
   final String? animationName;
-  final String? cameraOrbit;
+
+  /// Field of view in degrees (default model-viewer is 30deg).
+  /// Use a larger value to zoom out.
+  final String? fieldOfView;
 
   const ControllableModelViewer({
     super.key,
     this.animationName,
-    this.cameraOrbit,
+    this.fieldOfView,
   });
 
   @override
@@ -24,23 +27,6 @@ class ControllableModelViewerState extends State<ControllableModelViewer> {
 
   void _onWebViewCreated(WebViewController controller) {
     _webViewController = controller;
-    if (widget.cameraOrbit != null) {
-      // Set camera orbit via JS after WebView is ready
-      Future.delayed(const Duration(milliseconds: 500), () {
-        _applyCameraOrbit(widget.cameraOrbit!);
-      });
-    }
-  }
-
-  /// Set the camera orbit (e.g. '0deg 75deg 4m') via JavaScript.
-  Future<void> _applyCameraOrbit(String orbit) async {
-    if (_webViewController == null) return;
-    await _webViewController!.runJavaScript('''
-      (function() {
-        var mv = document.querySelector('model-viewer');
-        if (mv) { mv.setAttribute('camera-orbit', '$orbit'); }
-      })();
-    ''');
   }
 
   /// Play the current animation once (no loop).
@@ -93,6 +79,21 @@ class ControllableModelViewerState extends State<ControllableModelViewer> {
     ''');
   }
 
+  String get _relatedJs {
+    final fov = widget.fieldOfView;
+    return '''
+      (function() {
+        var mv = document.querySelector('model-viewer');
+        if (!mv) return;
+        // Pause animation on load so model stands still by default
+        mv.addEventListener('load', function() { this.pause(); });
+        ${fov != null ? "mv.setAttribute('field-of-view', '$fov');" : ''}
+        ${fov != null ? "mv.setAttribute('min-field-of-view', '$fov');" : ''}
+        ${fov != null ? "mv.setAttribute('max-field-of-view', '$fov');" : ''}
+      })();
+    ''';
+  }
+
   @override
   Widget build(BuildContext context) {
     return ModelViewer(
@@ -102,16 +103,8 @@ class ControllableModelViewerState extends State<ControllableModelViewer> {
       autoPlay: false,
       autoRotate: true,
       cameraControls: true,
-      cameraOrbit: widget.cameraOrbit,
       backgroundColor: const Color(0xFF16213E),
-      relatedJs: '''
-        // Pause animation on load so model stands still by default
-        document.querySelector('model-viewer')
-          .addEventListener('load', function() {
-            this.pause();
-            ${widget.cameraOrbit != null ? "this.setAttribute('camera-orbit', '${widget.cameraOrbit}');" : ''}
-          });
-      ''',
+      relatedJs: _relatedJs,
       onWebViewCreated: _onWebViewCreated,
     );
   }
