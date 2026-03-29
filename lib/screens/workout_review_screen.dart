@@ -409,23 +409,6 @@ class _WorkoutReviewScreenState extends ConsumerState<WorkoutReviewScreen> {
               ),
             ),
 
-          // "Resting" indicator between reps during playback
-          if (_isPlaying && _animatingRepIndex < 0)
-            Center(
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                decoration: BoxDecoration(
-                  color: Colors.black54,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Text(
-                  'Resting...',
-                  style: TextStyle(color: Colors.white38, fontSize: 14),
-                ),
-              ),
-            ),
-
           // Placeholder
           if (session.totalReps == 0)
             const Center(
